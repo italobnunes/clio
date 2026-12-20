@@ -170,5 +170,5 @@ export async function sair() {
     await api.POST("/v1/auth/sair", { body: { tokenRenovacao: token } }).catch(() => undefined);
   }
   await limparSessao();
-  redirect("/");
+  redirect("/entrar");
 }

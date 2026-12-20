@@ -138,11 +138,13 @@ Logs estruturados sem dados pessoais (sem e-mail e sem texto de anotação), **O
 | Tema | Escolha |
 |---|---|
 | Framework | Next.js (App Router) + TypeScript estrito |
-| Estilo | Tailwind CSS com os **tokens semânticos** de [02](02-identidade-visual.md) como variáveis CSS (claro e escuro); shadcn/ui (Radix: acessibilidade de base) |
+| Estilo | Tailwind CSS com os **tokens semânticos** de [02](02-identidade-visual.md) como variáveis CSS, cada um com `light-dark(claro, escuro)`; shadcn/ui (Radix: acessibilidade de base), com os componentes **adaptados aos tokens do Clio** (no shadcn, `accent` é o hover discreto; aqui é o dourado) |
+| Tema | Escuro (padrão), claro ou sistema. Guardado em `preferencias` na API (segue a conta) e espelhado no cookie `clio_tema`, que um script inline no `<head>` lê antes da pintura: sem flash e sem ler cookies no layout raiz, que continua prerenderizado |
+| Sessão e rotas | Cookies httpOnly `clio_at`/`clio_rt`. O `proxy.ts` renova o token e faz o redirecionamento otimista (sem sessão → `/entrar?destino=`); o DAL (`lib/sessao.ts`) confirma no servidor. Leitura da sessão sempre atrás de `<Suspense>` (Cache Components) |
 | Fontes | Cinzel, Cormorant Garamond e Inter **servidas pelo próprio app** (otimização de fontes do Next), sem chamar o Google em tempo de execução |
 | Cliente da API | Gerado a partir do OpenAPI (ex.: `openapi-typescript` + `openapi-fetch`). Tipos sempre em sincronia com o backend. |
 | Dados no cliente | TanStack Query (cache, revalidação, atualizações otimistas do progresso) |
-| Formulários | react-hook-form + zod |
+| Formulários | Server Actions + `useActionState` (padrão do Next, funcionam sem JS); a validação de verdade é da API, que devolve erros por campo. react-hook-form + zod só se um formulário precisar de validação rica no cliente |
 | Gráficos | Recharts (Clepsidra, gráfico de ritmo, heatmap) |
 | Reordenar listas | dnd-kit |
 | Markdown | Renderização restrita (negrito, itálico, citação) e sanitizada |

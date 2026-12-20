@@ -1,11 +1,13 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 /*
  * Identidade visual do Clio: ver docs/02-identidade-visual.md.
  * Componentes usam SOMENTE os tokens semânticos (bg, surface, text…), nunca os primitivos.
  * Dourado: `accent` para preenchimentos (botões, estrelas); `accent-text` para TEXTO
  * (no claro vira --gold-ink, porque --gold-500 sobre papiro tem só 2,04:1).
- * Modo escuro é o padrão; o claro é ativado com data-tema="claro" no <html>.
+ * Tema: data-tema="escuro|claro|sistema" no <html> define o color-scheme, e cada token
+ * semântico escolhe o valor com light-dark(). Sem atributo, vale o escuro.
  */
 
 :root {
@@ -39,54 +41,39 @@
   --terracotta: #9c4b3a;
   --terracotta-light: #c46a55;
 
-  /* --- Semânticos: escuro (padrão) --- */
-  --bg: var(--midnight-900);
-  --surface: var(--midnight-800);
-  --surface-raised: var(--midnight-700);
-  --border: var(--midnight-500);
-  --text: var(--parchment-txt);
-  --text-secondary: var(--parchment-dim);
-  --text-tertiary: var(--marble-500);
+  /* --- Semânticos: light-dark(claro, escuro), resolvidos pelo color-scheme --- */
+  --bg: light-dark(var(--papyrus), var(--midnight-900));
+  --surface: light-dark(var(--ivory), var(--midnight-800));
+  --surface-raised: light-dark(var(--marble-100), var(--midnight-700));
+  --border: light-dark(var(--papyrus-edge), var(--midnight-500));
+  --text: light-dark(var(--ink-900), var(--parchment-txt));
+  --text-secondary: light-dark(var(--ink-600), var(--parchment-dim));
+  --text-tertiary: light-dark(var(--ink-600), var(--marble-500));
   --accent: var(--gold-500);
-  --accent-text: var(--gold-500);
-  --accent-hover: var(--gold-300);
+  --accent-text: light-dark(var(--gold-ink), var(--gold-500));
+  --accent-hover: light-dark(var(--gold-700), var(--gold-300));
   --on-accent: var(--midnight-900);
-  --danger: var(--terracotta-light);
-  --success: var(--verdigris-light);
-  --spoiler-cover: var(--midnight-700);
-  --timeline-band: var(--midnight-800);
-  --status-desejado: var(--parchment-dim);
-  --status-em-curso: var(--gold-500);
-  --status-concluido: var(--verdigris-light);
-  --status-abandonado: var(--terracotta-light);
-  --status-pausa: var(--marble-500);
+  --danger: light-dark(var(--terracotta), var(--terracotta-light));
+  --success: light-dark(var(--verdigris-text), var(--verdigris-light));
+  --spoiler-cover: light-dark(var(--papyrus-edge), var(--midnight-700));
+  --timeline-band: light-dark(var(--ivory), var(--midnight-800));
+  --status-desejado: light-dark(var(--ink-600), var(--parchment-dim));
+  --status-em-curso: light-dark(var(--gold-ink), var(--gold-500));
+  --status-concluido: light-dark(var(--verdigris-text), var(--verdigris-light));
+  --status-abandonado: light-dark(var(--terracotta), var(--terracotta-light));
+  --status-pausa: light-dark(var(--ink-600), var(--marble-500));
 
+  /* Escuro é o padrão e a expressão principal da marca (docs/02). */
   color-scheme: dark;
 }
 
+/* Tema escolhido em Configurações; o script do <head> aplica antes da pintura. */
 [data-tema="claro"] {
-  --bg: var(--papyrus);
-  --surface: var(--ivory);
-  --surface-raised: var(--marble-100);
-  --border: var(--papyrus-edge);
-  --text: var(--ink-900);
-  --text-secondary: var(--ink-600);
-  --text-tertiary: var(--ink-600);
-  --accent: var(--gold-500);
-  --accent-text: var(--gold-ink);
-  --accent-hover: var(--gold-700);
-  --on-accent: var(--midnight-900);
-  --danger: var(--terracotta);
-  --success: var(--verdigris-text);
-  --spoiler-cover: var(--papyrus-edge);
-  --timeline-band: var(--ivory);
-  --status-desejado: var(--ink-600);
-  --status-em-curso: var(--gold-ink);
-  --status-concluido: var(--verdigris-text);
-  --status-abandonado: var(--terracotta);
-  --status-pausa: var(--ink-600);
-
   color-scheme: light;
+}
+
+[data-tema="sistema"] {
+  color-scheme: light dark;
 }
 
 @theme inline {

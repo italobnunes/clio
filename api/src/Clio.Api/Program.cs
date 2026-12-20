@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Clio.Api.Endpoints;
 using Clio.Application;
@@ -9,6 +11,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+
+// Enums viajam como texto em camelCase ("escuro", "claro"), não como números.
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
 
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi("v1");
@@ -56,6 +61,7 @@ app.MapHealthChecks("/health");
 var v1 = app.MapGroup("/v1");
 v1.MapStatusEndpoints();
 v1.MapAutenticacaoEndpoints();
+v1.MapContaEndpoints();
 
 await app.RunAsync();
 

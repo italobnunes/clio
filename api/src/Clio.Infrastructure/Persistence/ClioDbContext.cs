@@ -12,6 +12,7 @@ public sealed class ClioDbContext(DbContextOptions<ClioDbContext> options)
 {
     public DbSet<Perfil> Perfis => Set<Perfil>();
     public DbSet<SessaoRefresh> SessoesRefresh => Set<SessaoRefresh>();
+    public DbSet<Preferencias> Preferencias => Set<Preferencias>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

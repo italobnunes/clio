@@ -61,6 +61,28 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.ToTable("perfis", (string)null);
                 });
 
+            modelBuilder.Entity("Clio.Domain.Contas.Preferencias", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<string>("Tema")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("tema");
+
+                    b.HasKey("UsuarioId")
+                        .HasName("pk_preferencias");
+
+                    b.ToTable("preferencias", (string)null);
+                });
+
             modelBuilder.Entity("Clio.Infrastructure.Autenticacao.SessaoRefresh", b =>
                 {
                     b.Property<Guid>("Id")
@@ -374,6 +396,16 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_perfis_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Clio.Domain.Contas.Preferencias", b =>
+                {
+                    b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
+                        .WithOne()
+                        .HasForeignKey("Clio.Domain.Contas.Preferencias", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_preferencias_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("Clio.Infrastructure.Autenticacao.SessaoRefresh", b =>

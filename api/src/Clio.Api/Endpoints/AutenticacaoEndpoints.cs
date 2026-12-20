@@ -1,8 +1,5 @@
-using System.Security.Claims;
 using Clio.Infrastructure.Autenticacao;
-using Clio.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.EntityFrameworkCore;
 
 namespace Clio.Api.Endpoints;
 
@@ -81,26 +78,6 @@ internal static class AutenticacaoEndpoints
             return TypedResults.NoContent();
         }).WithName("Sair");
 
-        v1.MapGet("/eu", async Task<Results<Ok<EuResposta>, UnauthorizedHttpResult>> (
-            ClaimsPrincipal principal, ClioDbContext db, CancellationToken ct) =>
-        {
-            if (!Guid.TryParse(principal.FindFirstValue("sub"), out var id))
-            {
-                return TypedResults.Unauthorized();
-            }
-
-            var eu = await db.Perfis
-                .Where(p => p.UsuarioId == id)
-                .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new EuResposta(u.Id, u.Email!, p.NomeExibicao, p.FusoHorario))
-                .SingleOrDefaultAsync(ct);
-
-            return eu is null ? TypedResults.Unauthorized() : TypedResults.Ok(eu);
-        })
-        .RequireAuthorization()
-        .WithTags("Conta")
-        .WithName("ObterEu")
-        .WithSummary("Dados da conta autenticada.");
-
         return v1;
     }
 
@@ -148,7 +125,6 @@ internal sealed record RedefinirSenhaRequisicao(Guid UsuarioId, string Token, st
 internal sealed record GoogleRequisicao(string IdToken, bool DeclaraMaiorDe16, bool AceitaTermos);
 internal sealed record RenovarRequisicao(string TokenRenovacao);
 internal sealed record ProvedoresResposta(bool Google);
-internal sealed record EuResposta(Guid Id, string Email, string NomeExibicao, string FusoHorario);
 
 internal sealed record TokensResposta(string TokenAcesso, DateTimeOffset AcessoExpiraEm, string TokenRenovacao, DateTimeOffset RenovacaoExpiraEm)
 {
