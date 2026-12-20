@@ -1,0 +1,147 @@
+using System.Security.Claims;
+using Clio.Domain.Acervos;
+using Clio.Domain.Obras;
+using Clio.Infrastructure.Obras;
+using Microsoft.AspNetCore.Http.HttpResults;
+
+namespace Clio.Api.Endpoints;
+
+/// <summary>Catálogo de obras: cadastro manual, consulta e taxonomia (docs/04 §6).</summary>
+internal static class ObrasEndpoints
+{
+    public static RouteGroupBuilder MapObrasEndpoints(this RouteGroupBuilder v1)
+    {
+        v1.MapGet("/generos", async (ServicoObras servico, CancellationToken ct) =>
+            TypedResults.Ok((await servico.ListarGenerosAsync(ct)).Select(g => new GeneroResposta(g.Slug, g.Nome)).ToList()))
+            .RequireAuthorization()
+            .WithTags("Obras")
+            .WithName("ListarGeneros");
+
+        var obras = v1.MapGroup("/obras").RequireAuthorization().WithTags("Obras");
+
+        obras.MapPost("", async Task<Results<Created<ObraDetalheResposta>, ValidationProblem, ProblemHttpResult, UnauthorizedHttpResult>> (
+            CadastroObraRequisicao requisicao, ClaimsPrincipal principal, ServicoObras servico, CancellationToken ct) =>
+        {
+            if (UsuarioId(principal) is not { } usuarioId)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            var resultado = await servico.CadastrarAsync(requisicao.ParaDominio(), requisicao.IgnorarSemelhantes, usuarioId, ct);
+            return resultado switch
+            {
+                ResultadoCadastroObra.Criada c => TypedResults.Created($"/v1/obras/{c.Obra.Id}", ObraDetalheResposta.De(c.Obra, usuarioId)),
+                ResultadoCadastroObra.Invalida i => TypedResults.ValidationProblem(i.Erros, title: "Confira os dados da obra."),
+                ResultadoCadastroObra.Duplicada d => TypedResults.Problem(
+                    title: "Esta obra já está cadastrada: o ISBN informado pertence a outra obra.",
+                    statusCode: StatusCodes.Status409Conflict,
+                    extensions: new Dictionary<string, object?>
+                    {
+                        ["codigo"] = "obra_duplicada",
+                        ["obras"] = d.Existente is null ? Array.Empty<ObraResumoResposta>() : new[] { ObraResumoResposta.De(d.Existente) },
+                    }),
+                ResultadoCadastroObra.Semelhantes s => TypedResults.Problem(
+                    title: "Encontramos obras parecidas. Confira se não é uma delas.",
+                    statusCode: StatusCodes.Status409Conflict,
+                    extensions: new Dictionary<string, object?>
+                    {
+                        ["codigo"] = "obras_semelhantes",
+                        ["obras"] = s.Obras.Select(ObraResumoResposta.De).ToArray(),
+                    }),
+                _ => throw new InvalidOperationException("Resultado de cadastro desconhecido."),
+            };
+        })
+        .WithName("CadastrarObra")
+        .WithSummary("Cadastra uma obra manualmente. 409 com codigo obra_duplicada (mesmo ISBN) ou obras_semelhantes (título e ano parecidos; reenvie com ignorarSemelhantes).");
+
+        obras.MapGet("/{id:guid}", async Task<Results<Ok<ObraDetalheResposta>, NotFound, UnauthorizedHttpResult>> (
+            Guid id, ClaimsPrincipal principal, ServicoObras servico, CancellationToken ct) =>
+        {
+            if (UsuarioId(principal) is not { } usuarioId)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            var obra = await servico.ObterAsync(id, usuarioId, ct);
+            return obra is null ? TypedResults.NotFound() : TypedResults.Ok(ObraDetalheResposta.De(obra, usuarioId));
+        })
+        .WithName("ObterObra")
+        .WithSummary("Obra visível para quem pede: validada, ou pendente cadastrada pela própria pessoa.");
+
+        return v1;
+    }
+
+    private static Guid? UsuarioId(ClaimsPrincipal principal) =>
+        Guid.TryParse(principal.FindFirstValue("sub"), out var id) ? id : null;
+}
+
+internal sealed record TemporadaRequisicao(int Numero, int TotalEpisodios, string? Titulo, int? DuracaoMediaEpisodioMin);
+
+internal sealed record CreditoRequisicao(string? Nome, PapelCredito Papel);
+
+internal sealed record CadastroObraRequisicao(
+    TipoObra Tipo,
+    string? Titulo,
+    string? TituloOriginal,
+    int? Ano,
+    string? Sinopse,
+    int? TotalPaginas,
+    int? DuracaoMin,
+    SituacaoPublicacao? SituacaoPublicacao,
+    IReadOnlyList<TemporadaRequisicao>? Temporadas,
+    IReadOnlyList<CreditoRequisicao>? Creditos,
+    IReadOnlyList<string>? Generos,
+    string? Isbn,
+    bool IgnorarSemelhantes = false)
+{
+    public NovaObra ParaDominio() => new(
+        Tipo, Titulo, TituloOriginal, Ano, Sinopse, TotalPaginas, DuracaoMin, SituacaoPublicacao,
+        Temporadas?.Select(t => new NovaTemporada(t.Numero, t.TotalEpisodios, t.Titulo, t.DuracaoMediaEpisodioMin)).ToList(),
+        Creditos?.Select(c => new NovoCredito(c.Nome, c.Papel)).ToList(),
+        Generos,
+        Isbn);
+}
+
+internal sealed record GeneroResposta(string Slug, string Nome);
+
+internal sealed record ObraResumoResposta(
+    Guid Id, TipoObra Tipo, string Titulo, string? TituloOriginal, int? Ano, StatusValidacao StatusValidacao, string? CreditoPrincipal)
+{
+    public static ObraResumoResposta De(ObraResumo o) =>
+        new(o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.StatusValidacao, o.CreditoPrincipal);
+}
+
+internal sealed record TemporadaResposta(int Numero, string? Titulo, int TotalEpisodios, int? DuracaoMediaEpisodioMin);
+
+internal sealed record CreditoResposta(Guid PessoaId, string Nome, PapelCredito Papel);
+
+internal sealed record IdExternoResposta(FonteExterna Fonte, string Valor);
+
+internal sealed record ObraDetalheResposta(
+    Guid Id,
+    TipoObra Tipo,
+    string Titulo,
+    string? TituloOriginal,
+    int? Ano,
+    string? Sinopse,
+    int? TotalPaginas,
+    int? DuracaoMin,
+    SituacaoPublicacao? SituacaoPublicacao,
+    StatusValidacao StatusValidacao,
+    bool CriadaPorMim,
+    IReadOnlyList<TemporadaResposta> Temporadas,
+    int TotalEpisodios,
+    IReadOnlyList<CreditoResposta> Creditos,
+    IReadOnlyList<GeneroResposta> Generos,
+    IReadOnlyList<IdExternoResposta> IdsExternos)
+{
+    public static ObraDetalheResposta De(Obra o, Guid usuarioId) => new(
+        o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.Sinopse, o.TotalPaginas, o.DuracaoMin, o.SituacaoPublicacao,
+        o.StatusValidacao,
+        o.CriadaPor == usuarioId,
+        [.. o.Temporadas.OrderBy(t => t.Numero).Select(t => new TemporadaResposta(t.Numero, t.Titulo, t.TotalEpisodios, t.DuracaoMediaEpisodioMin))],
+        o.TotalEpisodios,
+        [.. o.Creditos.OrderBy(c => c.Ordem).Select(c => new CreditoResposta(c.PessoaId, c.Pessoa.Nome, c.Papel))],
+        [.. o.Generos.OrderBy(g => g.Nome).Select(g => new GeneroResposta(g.Slug, g.Nome))],
+        [.. o.IdsExternos.Select(i => new IdExternoResposta(i.Fonte, i.Valor))]);
+}

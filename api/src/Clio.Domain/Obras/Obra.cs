@@ -1,0 +1,111 @@
+using Clio.Domain.Acervos;
+
+namespace Clio.Domain.Obras;
+
+/// <summary>
+/// Livro, filme ou série no catálogo compartilhado (docs/07 §Catálogo). Depois de gravada,
+/// a obra não depende de fonte externa nenhuma para ser exibida.
+/// </summary>
+public sealed class Obra
+{
+    private readonly List<Temporada> _temporadas = [];
+    private readonly List<Credito> _creditos = [];
+    private readonly List<Genero> _generos = [];
+    private readonly List<IdExterno> _idsExternos = [];
+
+    private Obra() { } // EF Core
+
+    public Guid Id { get; private set; }
+    public TipoObra Tipo { get; private set; }
+    public string Titulo { get; private set; } = "";
+    public string? TituloOriginal { get; private set; }
+    public int? Ano { get; private set; }
+    public string? Sinopse { get; private set; }
+
+    /// <summary>Livros: páginas da edição de referência (cada ciclo pode ajustar o seu).</summary>
+    public int? TotalPaginas { get; private set; }
+
+    /// <summary>Filmes: duração em minutos.</summary>
+    public int? DuracaoMin { get; private set; }
+
+    /// <summary>Obras seriadas: em andamento, finalizada…</summary>
+    public SituacaoPublicacao? SituacaoPublicacao { get; private set; }
+
+    public StatusValidacao StatusValidacao { get; private set; }
+
+    /// <summary>Usuário que cadastrou (null para obras vindas de catálogo externo).</summary>
+    public Guid? CriadaPor { get; private set; }
+
+    public DateTimeOffset CriadaEm { get; private set; }
+
+    /// <summary>Formas comparáveis dos títulos, para achar duplicatas.</summary>
+    public string TituloNormalizado { get; private set; } = "";
+    public string? TituloOriginalNormalizado { get; private set; }
+
+    public IReadOnlyList<Temporada> Temporadas => _temporadas;
+    public IReadOnlyList<Credito> Creditos => _creditos;
+    public IReadOnlyList<Genero> Generos => _generos;
+    public IReadOnlyList<IdExterno> IdsExternos => _idsExternos;
+
+    public int TotalEpisodios => _temporadas.Sum(t => t.TotalEpisodios);
+
+    /// <summary>
+    /// Cria uma obra cadastrada à mão. Os dados já devem ter passado por
+    /// <see cref="ValidacaoObra.Validar"/>; pessoas e gêneros já resolvidos pelo chamador.
+    /// </summary>
+    public static Obra CriarManual(
+        NovaObra dados,
+        IReadOnlyList<(Pessoa Pessoa, PapelCredito Papel)> creditos,
+        IReadOnlyList<Genero> generos,
+        Guid criadaPor,
+        DateTimeOffset agora)
+    {
+        var titulo = Texto.Limpar(dados.Titulo) ?? throw new ArgumentException("Título é obrigatório.", nameof(dados));
+        var tituloOriginal = Texto.Limpar(dados.TituloOriginal);
+        if (tituloOriginal is not null && Texto.Normalizar(tituloOriginal) == Texto.Normalizar(titulo))
+        {
+            tituloOriginal = null; // igual ao título: não repete
+        }
+
+        var obra = new Obra
+        {
+            Id = Guid.CreateVersion7(),
+            Tipo = dados.Tipo,
+            Titulo = titulo,
+            TituloOriginal = tituloOriginal,
+            Ano = dados.Ano,
+            Sinopse = Texto.Limpar(dados.Sinopse),
+            TotalPaginas = dados.TotalPaginas,
+            DuracaoMin = dados.DuracaoMin,
+            SituacaoPublicacao = dados.SituacaoPublicacao,
+            StatusValidacao = StatusValidacao.Pendente,
+            CriadaPor = criadaPor,
+            CriadaEm = agora,
+            TituloNormalizado = Texto.Normalizar(titulo),
+            TituloOriginalNormalizado = tituloOriginal is null ? null : Texto.Normalizar(tituloOriginal),
+        };
+
+        obra._temporadas.AddRange(dados.TemporadasOuVazio
+            .OrderBy(t => t.Numero)
+            .Select(t => new Temporada(t.Numero, t.TotalEpisodios, Texto.Limpar(t.Titulo), t.DuracaoMediaEpisodioMin)));
+
+        var ordem = 0;
+        foreach (var (pessoa, papel) in creditos.DistinctBy(c => (c.Pessoa.Id, c.Papel)))
+        {
+            obra._creditos.Add(new Credito(pessoa, papel, ordem++));
+        }
+
+        obra._generos.AddRange(generos.DistinctBy(g => g.Id));
+
+        if (Isbn.Normalizar(dados.Isbn) is { } isbn)
+        {
+            obra._idsExternos.Add(new IdExterno(FonteExterna.Isbn, isbn));
+        }
+
+        return obra;
+    }
+
+    /// <summary>Quem pode ver: obras validadas para todos; pendentes e rejeitadas só para quem criou.</summary>
+    public bool VisivelPara(Guid usuarioId) =>
+        StatusValidacao == StatusValidacao.Validada || CriadaPor == usuarioId;
+}

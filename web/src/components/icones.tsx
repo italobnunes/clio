@@ -1,13 +1,17 @@
 import {
   Compass,
+  Drama,
   Feather,
+  Layers,
   Landmark,
   LibraryBig,
   LogOut,
   MapPinOff,
   Plus,
+  Scroll,
   Search,
   TriangleAlert,
+  X,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -28,6 +32,12 @@ export const Icones = {
   anotar: Feather,
   erro: TriangleAlert,
   naoEncontrado: MapPinOff,
+  remover: X,
+  adicionar: Plus,
+  // Acervos (docs/02, mapa de ícones)
+  livro: Scroll, // rolo (Rolos de Pergaminho)
+  filme: Drama, // máscara teatral (Anfiteatro)
+  serie: Layers, // tabuletas empilhadas (Crônicas)
 } satisfies Record<string, LucideIcon>;
 
 export type NomeIcone = keyof typeof Icones;

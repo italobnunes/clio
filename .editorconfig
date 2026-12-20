@@ -24,6 +24,8 @@ generated_code = true
 # Nomes de teste descritivos em português, com sublinhados.
 [api/tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none
+# Arrays literais em corpos de requisição e InlineData são normais em testes.
+dotnet_diagnostic.CA1861.severity = none
 
 [*.md]
 trim_trailing_whitespace = false

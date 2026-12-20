@@ -1,0 +1,191 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense, cache } from "react";
+import { EstadoVazio } from "@/components/estado-vazio";
+import { Icones } from "@/components/icones";
+import { apiDaRequisicao } from "@/lib/api/client";
+import {
+  ROTULO_PAPEL,
+  ROTULO_SITUACAO,
+  formatarAno,
+  formatarDuracao,
+  inteiro,
+  plural,
+  type ObraDetalhe,
+  type PapelCredito,
+} from "@/lib/obras";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Uma ida à API por requisição, compartilhada entre a página e o título da aba. */
+const obterObra = cache(async (id: string): Promise<ObraDetalhe | "nao_encontrada" | "indisponivel"> => {
+  if (!UUID.test(id)) return "nao_encontrada";
+  const api = await apiDaRequisicao();
+  const resposta = await api.GET("/v1/obras/{id}", { params: { path: { id } } }).catch(() => null);
+  if (resposta?.data) return resposta.data;
+  return resposta?.response.status === 404 ? "nao_encontrada" : "indisponivel";
+});
+
+export async function generateMetadata({ params }: PageProps<"/obras/[id]">): Promise<Metadata> {
+  const obra = await obterObra((await params).id);
+  return { title: typeof obra === "string" ? "Obra" : obra.titulo };
+}
+
+/** Página da obra (docs/03 §2.5). Por ora o cabeçalho; "meu registro" e o resto chegam a partir da 1.6. */
+export default function PaginaObra({ params }: PageProps<"/obras/[id]">) {
+  return (
+    <Suspense fallback={<EsqueletoCabecalho />}>
+      <ConteudoObra params={params} />
+    </Suspense>
+  );
+}
+
+async function ConteudoObra({ params }: Pick<PageProps<"/obras/[id]">, "params">) {
+  const obra = await obterObra((await params).id);
+  if (obra === "nao_encontrada") notFound();
+  if (obra === "indisponivel") {
+    return (
+      <EstadoVazio icone="erro" titulo="O acervo está fora do ar">
+        Não foi possível carregar esta obra agora. Tente novamente em instantes.
+      </EstadoVazio>
+    );
+  }
+
+  return <CabecalhoObra obra={obra} />;
+}
+
+function CabecalhoObra({ obra }: { obra: ObraDetalhe }) {
+  const Icone = Icones[obra.tipo];
+  const ano = formatarAno(obra.ano);
+  const medidas = descreverMedidas(obra);
+  const creditosPorPapel = agruparCreditos(obra);
+  const isbn = obra.idsExternos.find((i) => i.fonte === "isbn")?.valor;
+
+  return (
+    <article className="flex flex-col gap-8">
+      <header className="flex flex-col gap-6 sm:flex-row sm:items-start">
+        {/* A capa (upload ou catálogo externo) chega na 1.9; até lá, o medalhão do acervo. */}
+        <div
+          className="flex aspect-[2/3] w-32 shrink-0 items-center justify-center self-center rounded-md border border-border bg-surface sm:w-40 sm:self-start"
+          aria-hidden
+        >
+          <Icone className="size-12 text-accent-text/70" strokeWidth={1} />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-3">
+          {obra.statusValidacao === "pendente" && (
+            <p className="w-fit rounded-full border border-accent/50 px-3 py-1 text-xs text-accent-text">
+              Aguardando validação · visível só para você
+            </p>
+          )}
+          <div className="flex flex-col gap-1">
+            <h1 className="font-literaria text-3xl leading-tight text-text text-balance sm:text-4xl">{obra.titulo}</h1>
+            {(obra.tituloOriginal || ano) && (
+              <p className="text-text-secondary">
+                {obra.tituloOriginal && <span lang="und">{obra.tituloOriginal}</span>}
+                {obra.tituloOriginal && ano && " · "}
+                {ano}
+              </p>
+            )}
+          </div>
+
+          {creditosPorPapel.length > 0 && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {creditosPorPapel.map(([papel, nomes]) => (
+                <div key={papel} className="contents">
+                  <dt className="text-text-secondary">{ROTULO_PAPEL[papel]}</dt>
+                  <dd className="text-text">{nomes.join(", ")}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          {medidas.length > 0 && <p className="text-sm text-text-secondary">{medidas.join(" · ")}</p>}
+
+          {obra.generos.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="Gêneros">
+              {obra.generos.map((g) => (
+                <li key={g.slug} className="rounded-full border border-border px-3 py-1 text-xs text-text-secondary">
+                  {g.nome}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </header>
+
+      {obra.sinopse && (
+        <section aria-labelledby="titulo-sinopse" className="flex max-w-prose flex-col gap-2">
+          <h2 id="titulo-sinopse" className="wordmark text-base text-text">
+            Sinopse
+          </h2>
+          <p className="whitespace-pre-line font-literaria text-lg leading-relaxed text-text">{obra.sinopse}</p>
+        </section>
+      )}
+
+      {obra.temporadas.length > 0 && (
+        <section aria-labelledby="titulo-temporadas" className="flex max-w-prose flex-col gap-2">
+          <h2 id="titulo-temporadas" className="wordmark text-base text-text">
+            Temporadas
+          </h2>
+          <ol className="divide-y divide-border rounded-md border border-border">
+            {obra.temporadas.map((t) => {
+              const episodios = inteiro(t.totalEpisodios) ?? 0;
+              const duracao = inteiro(t.duracaoMediaEpisodioMin);
+              return (
+                <li key={String(t.numero)} className="flex justify-between gap-4 px-4 py-2.5 text-sm">
+                  <span className="text-text">
+                    Temporada {String(t.numero)}
+                    {t.titulo && <span className="text-text-secondary"> · {t.titulo}</span>}
+                  </span>
+                  <span className="text-text-secondary">
+                    {plural(episodios, "episódio", "episódios")}
+                    {duracao && ` · ~${duracao} min`}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
+      {isbn && <p className="text-xs text-text-tertiary">ISBN {isbn}</p>}
+    </article>
+  );
+}
+
+function descreverMedidas(obra: ObraDetalhe): string[] {
+  const medidas: string[] = [];
+  const paginas = inteiro(obra.totalPaginas);
+  const duracao = inteiro(obra.duracaoMin);
+  if (paginas) medidas.push(plural(paginas, "página", "páginas"));
+  if (duracao) medidas.push(formatarDuracao(duracao));
+  if (obra.tipo === "serie") {
+    medidas.push(plural(obra.temporadas.length, "temporada", "temporadas"));
+    medidas.push(plural(inteiro(obra.totalEpisodios) ?? 0, "episódio", "episódios"));
+  }
+  if (obra.situacaoPublicacao) medidas.push(ROTULO_SITUACAO[obra.situacaoPublicacao]);
+  return medidas;
+}
+
+/** Créditos agrupados por papel, na ordem em que o primeiro de cada papel aparece. */
+function agruparCreditos(obra: ObraDetalhe): [PapelCredito, string[]][] {
+  const grupos = new Map<PapelCredito, string[]>();
+  for (const c of obra.creditos) {
+    grupos.set(c.papel, [...(grupos.get(c.papel) ?? []), c.nome]);
+  }
+  return [...grupos];
+}
+
+function EsqueletoCabecalho() {
+  return (
+    <div className="flex flex-col gap-6 sm:flex-row" aria-hidden>
+      <div className="aspect-[2/3] w-32 animate-pulse self-center rounded-md bg-surface sm:w-40" />
+      <div className="flex flex-1 flex-col gap-3">
+        <div className="h-10 w-2/3 animate-pulse rounded bg-surface" />
+        <div className="h-4 w-1/3 animate-pulse rounded bg-surface" />
+        <div className="h-4 w-1/2 animate-pulse rounded bg-surface" />
+      </div>
+    </div>
+  );
+}

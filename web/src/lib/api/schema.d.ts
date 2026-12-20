@@ -11,8 +11,24 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Estado da API e acervos disponíveis */
+        /** Estado da API e acervos disponíveis (a lista de acervos é aberta: o web monta seletores e formulários a partir dela). */
         get: operations["ObterStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/generos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListarGeneros"];
         put?: never;
         post?: never;
         delete?: never;
@@ -251,17 +267,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/obras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cadastra uma obra manualmente. 409 com codigo obra_duplicada (mesmo ISBN) ou obras_semelhantes (título e ano parecidos; reenvie com ignorarSemelhantes). */
+        post: operations["CadastrarObra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/obras/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Obra visível para quem pede: validada, ou pendente cadastrada pela própria pessoa. */
+        get: operations["ObterObra"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AcervoResposta: {
-            tipo: string;
+            tipo: components["schemas"]["TipoObra"];
             nomeTematico: string;
             nomeFuncional: string;
+            papeisCredito: components["schemas"]["PapelCredito"][];
         };
         AlterarPreferenciasRequisicao: {
             tema: components["schemas"]["Tema"];
+        };
+        CadastroObraRequisicao: {
+            tipo: components["schemas"]["TipoObra"];
+            titulo: null | string;
+            tituloOriginal: null | string;
+            /** Format: int32 */
+            ano: null | number | string;
+            sinopse: null | string;
+            /** Format: int32 */
+            totalPaginas: null | number | string;
+            /** Format: int32 */
+            duracaoMin: null | number | string;
+            situacaoPublicacao: null | components["schemas"]["SituacaoPublicacao"];
+            temporadas: null | components["schemas"]["TemporadaRequisicao"][];
+            creditos: null | components["schemas"]["CreditoRequisicao"][];
+            generos: null | string[];
+            isbn: null | string;
+            /** @default false */
+            ignorarSemelhantes: boolean;
         };
         CadastroRequisicao: {
             email: string;
@@ -269,6 +339,16 @@ export interface components {
             nomeExibicao: string;
             declaraMaiorDe16: boolean;
             aceitaTermos: boolean;
+        };
+        CreditoRequisicao: {
+            nome: null | string;
+            papel: components["schemas"]["PapelCredito"];
+        };
+        CreditoResposta: {
+            /** Format: uuid */
+            pessoaId: string;
+            nome: string;
+            papel: components["schemas"]["PapelCredito"];
         };
         EmailRequisicao: {
             email: string;
@@ -283,6 +363,12 @@ export interface components {
             email: string;
             nomeExibicao: string;
             fusoHorario: string;
+        };
+        /** @enum {unknown} */
+        FonteExterna: "isbn" | "tmdb" | "google_books" | "open_library";
+        GeneroResposta: {
+            slug: string;
+            nome: string;
         };
         GoogleRequisicao: {
             idToken: string;
@@ -300,6 +386,35 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        IdExternoResposta: {
+            fonte: components["schemas"]["FonteExterna"];
+            valor: string;
+        };
+        ObraDetalheResposta: {
+            /** Format: uuid */
+            id: string;
+            tipo: components["schemas"]["TipoObra"];
+            titulo: string;
+            tituloOriginal: null | string;
+            /** Format: int32 */
+            ano: null | number | string;
+            sinopse: null | string;
+            /** Format: int32 */
+            totalPaginas: null | number | string;
+            /** Format: int32 */
+            duracaoMin: null | number | string;
+            situacaoPublicacao: null | components["schemas"]["SituacaoPublicacao"];
+            statusValidacao: components["schemas"]["StatusValidacao"];
+            criadaPorMim: boolean;
+            temporadas: components["schemas"]["TemporadaResposta"][];
+            /** Format: int32 */
+            totalEpisodios: number | string;
+            creditos: components["schemas"]["CreditoResposta"][];
+            generos: components["schemas"]["GeneroResposta"][];
+            idsExternos: components["schemas"]["IdExternoResposta"][];
+        };
+        /** @enum {unknown} */
+        PapelCredito: "autor" | "tradutor" | "ilustrador" | "diretor" | "roteirista" | "criador" | "elenco";
         PreferenciasResposta: {
             tema: components["schemas"]["Tema"];
         };
@@ -315,13 +430,37 @@ export interface components {
         RenovarRequisicao: {
             tokenRenovacao: string;
         };
+        /** @enum {unknown} */
+        SituacaoPublicacao: "em_andamento" | "finalizada" | "cancelada" | "hiato" | null;
         StatusResposta: {
             nome: string;
             versao: string;
             acervos: components["schemas"]["AcervoResposta"][];
         };
         /** @enum {unknown} */
+        StatusValidacao: "validada" | "pendente" | "rejeitada";
+        /** @enum {unknown} */
         Tema: "escuro" | "claro" | "sistema";
+        TemporadaRequisicao: {
+            /** Format: int32 */
+            numero: number | string;
+            /** Format: int32 */
+            totalEpisodios: number | string;
+            titulo: null | string;
+            /** Format: int32 */
+            duracaoMediaEpisodioMin: null | number | string;
+        };
+        TemporadaResposta: {
+            /** Format: int32 */
+            numero: number | string;
+            titulo: null | string;
+            /** Format: int32 */
+            totalEpisodios: number | string;
+            /** Format: int32 */
+            duracaoMediaEpisodioMin: null | number | string;
+        };
+        /** @enum {unknown} */
+        TipoObra: "livro" | "filme" | "serie";
         TokenDeLinkRequisicao: {
             /** Format: uuid */
             usuarioId: string;
@@ -360,6 +499,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusResposta"];
+                };
+            };
+        };
+    };
+    ListarGeneros: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneroResposta"][];
                 };
             };
         };
@@ -848,6 +1007,68 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    CadastrarObra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadastroObraRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObraDetalheResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ObterObra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObraDetalheResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

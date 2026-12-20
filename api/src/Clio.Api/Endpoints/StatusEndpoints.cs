@@ -10,9 +10,9 @@ internal static class StatusEndpoints
                 Nome: "Clio",
                 Versao: typeof(StatusEndpoints).Assembly.GetName().Version?.ToString(3) ?? "0.0.0",
                 Acervos: [.. Acervo.Todos.Select(a => new AcervoResposta(
-                    a.Tipo.ToString().ToLowerInvariant(), a.NomeTematico, a.NomeFuncional))])))
+                    a.Tipo, a.NomeTematico, a.NomeFuncional, a.PapeisCredito))])))
             .WithName("ObterStatus")
-            .WithSummary("Estado da API e acervos disponíveis");
+            .WithSummary("Estado da API e acervos disponíveis (a lista de acervos é aberta: o web monta seletores e formulários a partir dela).");
 
         return group;
     }
@@ -20,4 +20,4 @@ internal static class StatusEndpoints
 
 internal sealed record StatusResposta(string Nome, string Versao, IReadOnlyList<AcervoResposta> Acervos);
 
-internal sealed record AcervoResposta(string Tipo, string NomeTematico, string NomeFuncional);
+internal sealed record AcervoResposta(TipoObra Tipo, string NomeTematico, string NomeFuncional, IReadOnlyList<PapelCredito> PapeisCredito);

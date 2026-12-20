@@ -100,8 +100,11 @@ Visibilidade da anotação: privada (padrão) ou pública. Publicar uma anotaç�
 
 ## 6. Cadastro de obras
 1. **Busca em catálogo externo** preenche os metadados (filmes/séries e livros) [D12]. Os IDs externos (ISBN, IDs de catálogo) são guardados.
-2. **Cadastro manual completo** é o caminho obrigatório quando a obra não existe ou a integração está fora do ar. Inclui upload de capa.
+2. **Cadastro manual completo** é o caminho obrigatório quando a obra não existe ou a integração está fora do ar. Inclui upload de capa (entrega 1.9). Anos antes de Cristo são aceitos (negativos; não existe ano zero).
 3. **Duplicatas:** verificar por ID externo, por título original + ano e por título traduzido + ano antes de criar.
+   - **ID externo igual** (ex.: o mesmo ISBN) é a mesma obra: o cadastro é **bloqueado**. Se a obra existente for pendente de outra pessoa, o aviso não revela qual é.
+   - **Título parecido** é só um alerta: mesmo acervo, título traduzido ou original igual depois de normalizado (sem acento, caixa e pontuação) e ano a até 1 de distância (ou sem ano). Quem cadastra vê as candidatas e pode confirmar que é outra obra.
+   - Só entram como candidatas as obras que a pessoa pode ver (validadas ou criadas por ela).
 4. **Obras criadas por usuário [D14]:** ficam como `pendente`, visíveis só para quem criou (e para quem tiver o link?) até a validação por moderação ou um critério automático (ex.: 3 usuários independentes). Pendentes não pontuam em ranking público.
 5. "Reportar dado incorreto" na página da obra alimenta a fila de moderação.
 

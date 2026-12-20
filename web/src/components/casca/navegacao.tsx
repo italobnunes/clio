@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
 import { Icones, type NomeIcone } from "@/components/icones";
 import { cn } from "@/lib/utils";
 
@@ -18,15 +19,41 @@ const ABAS: Aba[] = [
   { href: "/perfil", rotulo: "Perfil", icone: "perfil" },
 ];
 
-function estaAtiva(caminho: string, href: string) {
+function estaAtiva(caminho: string | null, href: string) {
+  if (caminho === null) return false;
   if (href === "/") return caminho === "/";
   if (href === "/perfil") return caminho === "/perfil" || caminho.startsWith("/configuracoes");
+  if (href === "/registrar") return caminho === "/registrar" || caminho === "/obras/nova";
   return caminho === href || caminho.startsWith(`${href}/`);
+}
+
+/**
+ * Em rotas com parâmetro dinâmico (ex.: /obras/[id]) o caminho só existe na requisição.
+ * O fallback é a mesma barra sem aba ativa, para a casca continuar no shell estático.
+ */
+function ComCaminho({ children }: { children: (caminho: string | null) => ReactNode }) {
+  return (
+    <Suspense fallback={children(null)}>
+      <LerCaminho>{children}</LerCaminho>
+    </Suspense>
+  );
+}
+
+function LerCaminho({ children }: { children: (caminho: string | null) => ReactNode }) {
+  return children(usePathname());
 }
 
 /** Barra lateral (desktop). */
 export function NavegacaoLateral() {
-  const caminho = usePathname();
+  return <ComCaminho>{(caminho) => <BarraLateral caminho={caminho} />}</ComCaminho>;
+}
+
+/** Barra inferior (mobile), com ＋ Registrar ao centro. */
+export function NavegacaoInferior() {
+  return <ComCaminho>{(caminho) => <BarraInferior caminho={caminho} />}</ComCaminho>;
+}
+
+function BarraLateral({ caminho }: { caminho: string | null }) {
   return (
     <nav aria-label="Principal" className="flex flex-col gap-1">
       {ABAS.map((aba) => {
@@ -53,9 +80,7 @@ export function NavegacaoLateral() {
   );
 }
 
-/** Barra inferior (mobile), com ＋ Registrar ao centro. */
-export function NavegacaoInferior() {
-  const caminho = usePathname();
+function BarraInferior({ caminho }: { caminho: string | null }) {
   return (
     <nav
       aria-label="Principal"

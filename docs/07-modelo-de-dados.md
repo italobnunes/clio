@@ -22,6 +22,13 @@
 **franquia** ★: id, nome *(ex.: "Duna", "Senhor dos Anéis")*.
 **obra_relacao** ★: obra_origem_id, obra_destino_id, tipo (`adaptacao | sequencia | spin_off | remake`).
 
+> **Como está implementado (entrega 1.2).** Tabelas `obras`, `temporadas`, `pessoas`, `obra_creditos` (o `obra_pessoa` daqui), `generos`, `obra_generos` e `obra_ids_externos` (fonte + valor, únicos juntos; ISBN guardado sempre como ISBN-13). Enums gravados como texto em snake_case.
+> - A obra guarda `titulo_normalizado` e `titulo_original_normalizado` para achar duplicatas ([04 §6](04-dominio-e-regras.md#6-cadastro-de-obras)).
+> - Pessoas são reaproveitadas pelo nome normalizado. Homônimos viram a mesma pessoa até haver IDs externos (1.10) ou edição por moderação.
+> - **Papéis por acervo:** cada acervo declara os seus (livro: autor, tradutor, ilustrador; filme: diretor, roteirista, elenco; série: criador, roteirista, elenco), no mesmo lugar que nomes e modos de progresso.
+> - **Gêneros:** taxonomia fixa semeada pela migração, uma só para os três acervos, ainda sem `pai_id`.
+> - Ficam para depois: capa (1.9), foto de pessoa, `franquia` e `obra_relacao`, título e data de lançamento da temporada no formulário.
+
 ## Consumo pessoal
 
 **registro** ✎: id, usuario_id, obra_id, status (`desejado | em_curso | em_pausa | concluido | abandonado`), nota (0,5–5, nullable), favorito, em_dia★ (séries), created_at, updated_at.

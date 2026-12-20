@@ -83,6 +83,294 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.ToTable("preferencias", (string)null);
                 });
 
+            modelBuilder.Entity("Clio.Domain.Obras.Genero", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nome");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("slug");
+
+                    b.HasKey("Id")
+                        .HasName("pk_generos");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("ix_generos_slug");
+
+                    b.ToTable("generos", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Nome = "Ação",
+                            Slug = "acao"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Nome = "Animação",
+                            Slug = "animacao"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Nome = "Aventura",
+                            Slug = "aventura"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Nome = "Biografia",
+                            Slug = "biografia"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Nome = "Comédia",
+                            Slug = "comedia"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Nome = "Crime",
+                            Slug = "crime"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Nome = "Documentário",
+                            Slug = "documentario"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Nome = "Drama",
+                            Slug = "drama"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Nome = "Fantasia",
+                            Slug = "fantasia"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Nome = "Ficção científica",
+                            Slug = "ficcao-cientifica"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Nome = "Filosofia",
+                            Slug = "filosofia"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Nome = "Guerra",
+                            Slug = "guerra"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Nome = "História",
+                            Slug = "historia"
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Nome = "Infantil",
+                            Slug = "infantil"
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Nome = "Mistério",
+                            Slug = "misterio"
+                        },
+                        new
+                        {
+                            Id = 16,
+                            Nome = "Musical",
+                            Slug = "musical"
+                        },
+                        new
+                        {
+                            Id = 17,
+                            Nome = "Não-ficção",
+                            Slug = "nao-ficcao"
+                        },
+                        new
+                        {
+                            Id = 18,
+                            Nome = "Poesia",
+                            Slug = "poesia"
+                        },
+                        new
+                        {
+                            Id = 19,
+                            Nome = "Romance",
+                            Slug = "romance"
+                        },
+                        new
+                        {
+                            Id = 20,
+                            Nome = "Suspense",
+                            Slug = "suspense"
+                        },
+                        new
+                        {
+                            Id = 21,
+                            Nome = "Terror",
+                            Slug = "terror"
+                        },
+                        new
+                        {
+                            Id = 22,
+                            Nome = "Faroeste",
+                            Slug = "western"
+                        },
+                        new
+                        {
+                            Id = 23,
+                            Nome = "Mitologia",
+                            Slug = "mitologia"
+                        },
+                        new
+                        {
+                            Id = 24,
+                            Nome = "Jovem adulto",
+                            Slug = "jovem-adulto"
+                        });
+                });
+
+            modelBuilder.Entity("Clio.Domain.Obras.Obra", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("Ano")
+                        .HasColumnType("integer")
+                        .HasColumnName("ano");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<Guid?>("CriadaPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("criada_por");
+
+                    b.Property<int?>("DuracaoMin")
+                        .HasColumnType("integer")
+                        .HasColumnName("duracao_min");
+
+                    b.Property<string>("Sinopse")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("sinopse");
+
+                    b.Property<string>("SituacaoPublicacao")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("situacao_publicacao");
+
+                    b.Property<string>("StatusValidacao")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status_validacao");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("titulo");
+
+                    b.Property<string>("TituloNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("titulo_normalizado");
+
+                    b.Property<string>("TituloOriginal")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("titulo_original");
+
+                    b.Property<string>("TituloOriginalNormalizado")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("titulo_original_normalizado");
+
+                    b.Property<int?>("TotalPaginas")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_paginas");
+
+                    b.HasKey("Id")
+                        .HasName("pk_obras");
+
+                    b.HasIndex("CriadaPor")
+                        .HasDatabaseName("ix_obras_criada_por");
+
+                    b.HasIndex("Tipo", "TituloNormalizado")
+                        .HasDatabaseName("ix_obras_tipo_titulo_normalizado");
+
+                    b.HasIndex("Tipo", "TituloOriginalNormalizado")
+                        .HasDatabaseName("ix_obras_tipo_titulo_original_normalizado");
+
+                    b.ToTable("obras", (string)null);
+                });
+
+            modelBuilder.Entity("Clio.Domain.Obras.Pessoa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nome");
+
+                    b.Property<string>("NomeNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("nome_normalizado");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pessoas");
+
+                    b.HasIndex("NomeNormalizado")
+                        .HasDatabaseName("ix_pessoas_nome_normalizado");
+
+                    b.ToTable("pessoas", (string)null);
+                });
+
             modelBuilder.Entity("Clio.Infrastructure.Autenticacao.SessaoRefresh", b =>
                 {
                     b.Property<Guid>("Id")
@@ -388,6 +676,25 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.ToTable("usuario_tokens", (string)null);
                 });
 
+            modelBuilder.Entity("obra_generos", b =>
+                {
+                    b.Property<int>("GenerosId")
+                        .HasColumnType("integer")
+                        .HasColumnName("generos_id");
+
+                    b.Property<Guid>("ObraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("obra_id");
+
+                    b.HasKey("GenerosId", "ObraId")
+                        .HasName("pk_obra_generos");
+
+                    b.HasIndex("ObraId")
+                        .HasDatabaseName("ix_obra_generos_obra_id");
+
+                    b.ToTable("obra_generos", (string)null);
+                });
+
             modelBuilder.Entity("Clio.Domain.Contas.Perfil", b =>
                 {
                     b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
@@ -406,6 +713,128 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_preferencias_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Clio.Domain.Obras.Obra", b =>
+                {
+                    b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("CriadaPor")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_obras_usuarios_criada_por");
+
+                    b.OwnsMany("Clio.Domain.Obras.Credito", "Creditos", b1 =>
+                        {
+                            b1.Property<Guid>("ObraId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("obra_id");
+
+                            b1.Property<Guid>("PessoaId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("pessoa_id");
+
+                            b1.Property<string>("Papel")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("papel");
+
+                            b1.Property<int>("Ordem")
+                                .HasColumnType("integer")
+                                .HasColumnName("ordem");
+
+                            b1.HasKey("ObraId", "PessoaId", "Papel")
+                                .HasName("pk_obra_creditos");
+
+                            b1.HasIndex("PessoaId")
+                                .HasDatabaseName("ix_obra_creditos_pessoa_id");
+
+                            b1.ToTable("obra_creditos", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ObraId")
+                                .HasConstraintName("fk_obra_creditos_obras_obra_id");
+
+                            b1.HasOne("Clio.Domain.Obras.Pessoa", "Pessoa")
+                                .WithMany()
+                                .HasForeignKey("PessoaId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired()
+                                .HasConstraintName("fk_obra_creditos_pessoas_pessoa_id");
+
+                            b1.Navigation("Pessoa");
+                        });
+
+                    b.OwnsMany("Clio.Domain.Obras.IdExterno", "IdsExternos", b1 =>
+                        {
+                            b1.Property<Guid>("ObraId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("obra_id");
+
+                            b1.Property<string>("Fonte")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("fonte");
+
+                            b1.Property<string>("Valor")
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("valor");
+
+                            b1.HasKey("ObraId", "Fonte", "Valor")
+                                .HasName("pk_obra_ids_externos");
+
+                            b1.HasIndex("Fonte", "Valor")
+                                .IsUnique()
+                                .HasDatabaseName("ix_obra_ids_externos_fonte_valor");
+
+                            b1.ToTable("obra_ids_externos", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ObraId")
+                                .HasConstraintName("fk_obra_ids_externos_obras_obra_id");
+                        });
+
+                    b.OwnsMany("Clio.Domain.Obras.Temporada", "Temporadas", b1 =>
+                        {
+                            b1.Property<Guid>("ObraId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("obra_id");
+
+                            b1.Property<int>("Numero")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer")
+                                .HasColumnName("numero");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Numero"));
+
+                            b1.Property<int?>("DuracaoMediaEpisodioMin")
+                                .HasColumnType("integer")
+                                .HasColumnName("duracao_media_episodio_min");
+
+                            b1.Property<string>("Titulo")
+                                .HasMaxLength(300)
+                                .HasColumnType("character varying(300)")
+                                .HasColumnName("titulo");
+
+                            b1.Property<int>("TotalEpisodios")
+                                .HasColumnType("integer")
+                                .HasColumnName("total_episodios");
+
+                            b1.HasKey("ObraId", "Numero")
+                                .HasName("pk_temporadas");
+
+                            b1.ToTable("temporadas", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("ObraId")
+                                .HasConstraintName("fk_temporadas_obras_obra_id");
+                        });
+
+                    b.Navigation("Creditos");
+
+                    b.Navigation("IdsExternos");
+
+                    b.Navigation("Temporadas");
                 });
 
             modelBuilder.Entity("Clio.Infrastructure.Autenticacao.SessaoRefresh", b =>
@@ -473,6 +902,23 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_usuario_tokens_usuarios_user_id");
+                });
+
+            modelBuilder.Entity("obra_generos", b =>
+                {
+                    b.HasOne("Clio.Domain.Obras.Genero", null)
+                        .WithMany()
+                        .HasForeignKey("GenerosId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_obra_generos_generos_generos_id");
+
+                    b.HasOne("Clio.Domain.Obras.Obra", null)
+                        .WithMany()
+                        .HasForeignKey("ObraId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_obra_generos_obras_obra_id");
                 });
 #pragma warning restore 612, 618
         }

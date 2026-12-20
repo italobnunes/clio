@@ -12,8 +12,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-// Enums viajam como texto em camelCase ("escuro", "claro"), não como números.
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase)));
+// Enums viajam como texto em snake_case ("escuro", "em_andamento"), os mesmos códigos dos docs.
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
 
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi("v1");
@@ -62,6 +62,7 @@ var v1 = app.MapGroup("/v1");
 v1.MapStatusEndpoints();
 v1.MapAutenticacaoEndpoints();
 v1.MapContaEndpoints();
+v1.MapObrasEndpoints();
 
 await app.RunAsync();
 

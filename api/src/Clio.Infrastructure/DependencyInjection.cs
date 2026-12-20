@@ -74,6 +74,7 @@ public static class DependencyInjection
 
         services.AddScoped<ServicoTokens>();
         services.AddScoped<ServicoAutenticacao>();
+        services.AddScoped<Obras.ServicoObras>();
         services.AddSingleton<IValidadorTokenGoogle, ValidadorTokenGoogle>();
 
         services

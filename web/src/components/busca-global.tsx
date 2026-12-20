@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, use, useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Icones } from "@/components/icones";
@@ -77,7 +78,19 @@ export function BuscaGlobal({ children }: { children: ReactNode }) {
           </div>
           <div className="px-4 py-8 text-center text-sm text-text-secondary" aria-live="polite">
             {termo.trim() ? (
-              <p>A busca de obras ainda não está disponível.</p>
+              <div className="flex flex-col items-center gap-3">
+                <p>A busca de obras ainda não está disponível.</p>
+                <Link
+                  href="/obras/nova"
+                  onClick={() => {
+                    setAberta(false);
+                    setTermo("");
+                  }}
+                  className="text-accent-text underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  Cadastrar uma obra à mão
+                </Link>
+              </div>
             ) : (
               <p>Digite o título de um livro, filme ou série.</p>
             )}

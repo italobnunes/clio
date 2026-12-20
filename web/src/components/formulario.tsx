@@ -13,6 +13,10 @@ export type EstadoFormulario = {
 
 export const estadoInicial: EstadoFormulario = {};
 
+/** Visual comum de campos de texto, número e seleção. */
+export const CLASSE_ENTRADA =
+  "rounded-md border border-border bg-bg px-3 py-2.5 text-text outline-none transition-colors placeholder:text-text-tertiary focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 aria-invalid:border-danger";
+
 export function Campo({
   nome,
   rotulo,
@@ -49,7 +53,7 @@ export function Campo({
         defaultValue={tipo === "password" ? undefined : estado.valores?.[nome]}
         aria-invalid={erros ? true : undefined}
         aria-describedby={descritoPor}
-        className="rounded-md border border-border bg-bg px-3 py-2.5 text-text outline-none transition-colors placeholder:text-text-tertiary focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/40 aria-invalid:border-danger"
+        className={CLASSE_ENTRADA}
       />
       {dica && (
         <p id={idDica} className="text-xs text-text-secondary">

@@ -1,4 +1,5 @@
 using Clio.Domain.Contas;
+using Clio.Domain.Obras;
 using Clio.Infrastructure.Autenticacao;
 using Clio.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -13,6 +14,9 @@ public sealed class ClioDbContext(DbContextOptions<ClioDbContext> options)
     public DbSet<Perfil> Perfis => Set<Perfil>();
     public DbSet<SessaoRefresh> SessoesRefresh => Set<SessaoRefresh>();
     public DbSet<Preferencias> Preferencias => Set<Preferencias>();
+    public DbSet<Obra> Obras => Set<Obra>();
+    public DbSet<Pessoa> Pessoas => Set<Pessoa>();
+    public DbSet<Genero> Generos => Set<Genero>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

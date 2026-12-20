@@ -69,7 +69,8 @@ api/
 
 ### 3.2 Convenções da API
 - REST com versionamento no caminho (`/v1/...`); **OpenAPI** gerado pela própria API. Esse contrato é a fonte dos clientes web e app.
-- Erros no padrão **ProblemDetails** (RFC 9457), com mensagens em pt-BR para o usuário.
+- Erros no padrão **ProblemDetails** (RFC 9457), com mensagens em pt-BR para o usuário. Erros de validação vêm por campo (`errors`); erros de regra trazem a extensão `codigo` (ex.: `obra_duplicada`, `obras_semelhantes`).
+- **Enums** viajam como texto em snake_case (`em_andamento`, `livro`), os mesmos códigos dos docs.
 - **Paginação por cursor** em listas longas (fórum, catálogo, biblioteca, Pergaminho do Tempo).
 - **Idempotência:** endpoints de escrita que podem vir da fila offline (progresso, mudança de status, anotação) aceitam o cabeçalho `Idempotency-Key`. A mesma chave nunca gera uma escrita duplicada.
 - **Rate limiting** com o middleware nativo, por usuário e por IP. Limites mais baixos para contas novas no fórum ([05](05-comunidade-e-moderacao.md)).
@@ -144,7 +145,7 @@ Logs estruturados sem dados pessoais (sem e-mail e sem texto de anotação), **O
 | Fontes | Cinzel, Cormorant Garamond e Inter **servidas pelo próprio app** (otimização de fontes do Next), sem chamar o Google em tempo de execução |
 | Cliente da API | Gerado a partir do OpenAPI (ex.: `openapi-typescript` + `openapi-fetch`). Tipos sempre em sincronia com o backend. |
 | Dados no cliente | TanStack Query (cache, revalidação, atualizações otimistas do progresso) |
-| Formulários | Server Actions + `useActionState` (padrão do Next, funcionam sem JS); a validação de verdade é da API, que devolve erros por campo. react-hook-form + zod só se um formulário precisar de validação rica no cliente |
+| Formulários | Server Actions + `useActionState` (padrão do Next, funcionam sem JS); a validação de verdade é da API, que devolve erros por campo. react-hook-form + zod só se um formulário precisar de validação rica no cliente. Formulários com listas dinâmicas (cadastro de obra) guardam o estado no cliente, mandam o corpo em JSON num campo oculto e enviam por `onSubmit` + `startTransition`, porque a action de `<form>` reinicia o formulário e desmarcaria checkboxes controlados |
 | Gráficos | Recharts (Clepsidra, gráfico de ritmo, heatmap) |
 | Reordenar listas | dnd-kit |
 | Markdown | Renderização restrita (negrito, itálico, citação) e sanitizada |
