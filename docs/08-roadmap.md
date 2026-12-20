@@ -16,9 +16,10 @@ Principais mudanças em relação ao original:
 ---
 
 ## Fase 0: Fundação (sem código de produto)
-- [ ] Fechar as decisões bloqueantes de [09](09-decisoes-pendentes.md) (marcadas 🔴)
+- [x] Fechar as decisões de produto bloqueantes de [09](09-decisoes-pendentes.md). Restam D11 e D12, que são ações, não escolhas (itens abaixo).
 - [x] Definir a stack → [10-stack-e-arquitetura.md](10-stack-e-arquitetura.md)
-- [ ] Montar o esqueleto do repositório (`api/`, `web/`, `infra/` com Docker Compose, CI) e um "hello world" autenticado de ponta a ponta
+- [x] Montar o esqueleto do repositório (`api/`, `web/`, `infra/` com Docker Compose, CI)
+- [x] Autenticação de ponta a ponta: e-mail e senha, link mágico, recuperação de senha, Google e sessão com refresh rotativo ([10 §3.3](10-stack-e-arquitetura.md#33-autenticação-e-autorização)). Apple fica para quando houver conta Apple Developer.
 - [ ] Confirmar os termos de TMDB, Google Books e Open Library e criar as chaves (D12)
 - [ ] Verificar a marca "Clio" (INPI) e o domínio
 - [ ] Versionar o logo original em `assets/logo/` e vetorizar a versão monoline
