@@ -94,7 +94,7 @@ api/
 - **Google:** o ID token é validado com `Google.Apis.Auth`. Uma conta nova exige a declaração de 16+ e o aceite dos termos (`422 termos_necessarios`). Um e-mail já cadastrado é vinculado se o Google o der como verificado. O login fica habilitado só com `Autenticacao:GoogleClientIds` (API) e `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (web).
 - **Limite de tentativas** por IP nos fluxos de conta (`LimiteTentativas:AutenticacaoPorMinuto`, padrão 20). O web repassa `X-Forwarded-For`. Em produção, configurar `KnownProxies/KnownNetworks`.
 - **Web:** cookies `clio_at` e `clio_rt` (httpOnly, `SameSite=Lax`, `Secure` em produção). O `src/proxy.ts` renova a sessão quando o cookie de acesso expira. As Server Actions em `app/(conta)/acoes.ts` falam com a API.
-- **Configuração:** a chave JWT (`Autenticacao:Jwt:Chave`, ≥ 32 caracteres) e `Autenticacao:UrlWeb` são obrigatórias, e a API não sobe sem elas. Em dev, os e-mails caem no Mailpit (http://localhost:8025). **Pendente para produção:** persistir as chaves do Data Protection (senão os links pendentes morrem a cada deploy) e guardar a chave JWT num cofre de segredos.
+- **Configuração:** a chave JWT (`Autenticacao:Jwt:Chave`, ≥ 32 caracteres) e `Autenticacao:UrlWeb` são obrigatórias, e a API não sobe sem elas. A chave de desenvolvimento (commitada em `appsettings.Development.json`) só é aceita nos ambientes `Development` e `Testing`; em qualquer outro, a API se recusa a subir (`ValidacaoChaveJwt`). Em dev, os e-mails caem no Mailpit (http://localhost:8025). **Pendente para produção:** persistir as chaves do Data Protection (senão os links pendentes morrem a cada deploy) e guardar a chave JWT num cofre de segredos.
 
 ### 3.4 Dados
 - **EF Core + Npgsql.** Migrações versionadas no repositório e aplicadas no deploy.

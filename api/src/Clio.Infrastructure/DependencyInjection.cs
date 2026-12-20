@@ -37,6 +37,7 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .Validate(o => o.Jwt.Chave.Length >= 32, "Autenticacao:Jwt:Chave precisa ter pelo menos 32 caracteres.")
             .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<OpcoesAutenticacao>, ValidacaoChaveJwt>();
 
         // Necessário para os tokens do Identity (confirmação de e-mail, link mágico, redefinição de senha).
         // Em produção, as chaves precisam ser persistidas (ver docs/10 §8).
