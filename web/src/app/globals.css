@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+/*
+ * Identidade visual do Clio: ver docs/02-identidade-visual.md.
+ * Componentes usam SOMENTE os tokens semânticos (bg, surface, text…), nunca os primitivos.
+ * Dourado: `accent` para preenchimentos (botões, estrelas); `accent-text` para TEXTO
+ * (no claro vira --gold-ink, porque --gold-500 sobre papiro tem só 2,04:1).
+ * Modo escuro é o padrão; o claro é ativado com data-tema="claro" no <html>.
+ */
+
+:root {
+  /* --- Primitivos --- */
+  --midnight-900: #0d1330;
+  --midnight-800: #141c42;
+  --midnight-700: #1e2856;
+  --midnight-500: #2e3c72;
+
+  --gold-700: #9a7b1c;
+  --gold-500: #c9a227;
+  --gold-300: #e0c068;
+  --gold-ink: #7a6010;
+
+  --ivory: #fbf8f0;
+  --papyrus: #f2ebda;
+  --papyrus-edge: #e4d9c0;
+
+  --marble-100: #edece8;
+  --marble-300: #d8d6d0;
+  --marble-500: #b0aea7;
+
+  --ink-900: #161d3c;
+  --ink-600: #46507a;
+  --parchment-txt: #efe9da;
+  --parchment-dim: #a9b0ca;
+
+  --verdigris: #4f7a6b;
+  --verdigris-text: #3f6457;
+  --verdigris-light: #6e9a8a;
+  --terracotta: #9c4b3a;
+  --terracotta-light: #c46a55;
+
+  /* --- Semânticos: escuro (padrão) --- */
+  --bg: var(--midnight-900);
+  --surface: var(--midnight-800);
+  --surface-raised: var(--midnight-700);
+  --border: var(--midnight-500);
+  --text: var(--parchment-txt);
+  --text-secondary: var(--parchment-dim);
+  --text-tertiary: var(--marble-500);
+  --accent: var(--gold-500);
+  --accent-text: var(--gold-500);
+  --accent-hover: var(--gold-300);
+  --spoiler-cover: var(--midnight-700);
+  --timeline-band: var(--midnight-800);
+  --status-desejado: var(--parchment-dim);
+  --status-em-curso: var(--gold-500);
+  --status-concluido: var(--verdigris-light);
+  --status-abandonado: var(--terracotta-light);
+  --status-pausa: var(--marble-500);
+
+  color-scheme: dark;
+}
+
+[data-tema="claro"] {
+  --bg: var(--papyrus);
+  --surface: var(--ivory);
+  --surface-raised: var(--marble-100);
+  --border: var(--papyrus-edge);
+  --text: var(--ink-900);
+  --text-secondary: var(--ink-600);
+  --text-tertiary: var(--ink-600);
+  --accent: var(--gold-500);
+  --accent-text: var(--gold-ink);
+  --accent-hover: var(--gold-700);
+  --spoiler-cover: var(--papyrus-edge);
+  --timeline-band: var(--ivory);
+  --status-desejado: var(--ink-600);
+  --status-em-curso: var(--gold-ink);
+  --status-concluido: var(--verdigris-text);
+  --status-abandonado: var(--terracotta);
+  --status-pausa: var(--ink-600);
+
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-hover: var(--accent-hover);
+  --color-spoiler-cover: var(--spoiler-cover);
+  --color-timeline-band: var(--timeline-band);
+  --color-status-desejado: var(--status-desejado);
+  --color-status-em-curso: var(--status-em-curso);
+  --color-status-concluido: var(--status-concluido);
+  --color-status-abandonado: var(--status-abandonado);
+  --color-status-pausa: var(--status-pausa);
+
+  --font-display: var(--font-cinzel);
+  --font-literaria: var(--font-cormorant);
+  --font-sans: var(--font-inter);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+/* Wordmark e títulos curtos: Cinzel, só caixa alta, entreletras generoso. */
+.wordmark {
+  font-family: var(--font-cinzel), serif;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

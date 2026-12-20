@@ -153,11 +153,15 @@ clio/
   docs/           esta documentação
   assets/logo/    logo original + vetores
   infra/
-    docker-compose.yml   Postgres · Mailpit (e-mail local) · MinIO (S3 local)
+    docker-compose.yml   Postgres (porta 5434) · Mailpit (e-mail local)
   .github/workflows/     CI
 ```
 
-**CI** (GitHub Actions) a cada PR: build e testes da API (com Testcontainers), lint, typecheck e testes do web, e verificação de que o cliente gerado do OpenAPI está em dia.
+**Storage local (S3):** entra quando o upload de imagens for implementado (fase 1). O MinIO anunciou o fim da distribuição de binários e imagens da edição comunitária (confirmar antes de escolher); candidatos: SeaweedFS (já usado em outro projeto local) ou Garage.
+
+**CI** (GitHub Actions) a cada push na `main` e a cada PR: build e testes da API (com Testcontainers), verificação de migrações pendentes, lint, typecheck e build do web. *A seguir:* verificar que o cliente gerado do OpenAPI está em dia.
+
+**Esqueleto implementado (2026-12-20):** solução .NET com os 4 projetos e 2 projetos de teste; Identity com tabelas em português (`usuarios`, `papeis`, …) e as extensões `unaccent`, `pg_trgm` e `citext` na migração `Inicial`; endpoints `/health` e `/v1/status`; front com tokens semânticos (claro/escuro), as três fontes e cliente tipado consumindo a API.
 
 ## 7. Ambientes e hospedagem
 

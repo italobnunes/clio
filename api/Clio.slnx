@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Clio.Api/Clio.Api.csproj" />
+    <Project Path="src/Clio.Application/Clio.Application.csproj" />
+    <Project Path="src/Clio.Domain/Clio.Domain.csproj" />
+    <Project Path="src/Clio.Infrastructure/Clio.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Clio.Api.IntegrationTests/Clio.Api.IntegrationTests.csproj" />
+    <Project Path="tests/Clio.Domain.Tests/Clio.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

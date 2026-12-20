@@ -1,0 +1,31 @@
+using Clio.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace Clio.Infrastructure.Persistence;
+
+public sealed class ClioDbContext(DbContextOptions<ClioDbContext> options)
+    : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options)
+{
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+
+        // Tabelas do Identity no mesmo padrão do restante do banco.
+        builder.Entity<Usuario>().ToTable("usuarios");
+        builder.Entity<IdentityRole<Guid>>().ToTable("papeis");
+        builder.Entity<IdentityUserRole<Guid>>().ToTable("usuario_papeis");
+        builder.Entity<IdentityUserClaim<Guid>>().ToTable("usuario_claims");
+        builder.Entity<IdentityRoleClaim<Guid>>().ToTable("papel_claims");
+        builder.Entity<IdentityUserLogin<Guid>>().ToTable("usuario_logins");
+        builder.Entity<IdentityUserToken<Guid>>().ToTable("usuario_tokens");
+
+        // Busca em pt-BR (acentos e erros de digitação) e username sem diferenciar maiúsculas.
+        builder.HasPostgresExtension("unaccent");
+        builder.HasPostgresExtension("pg_trgm");
+        builder.HasPostgresExtension("citext");
+
+        builder.ApplyConfigurationsFromAssembly(typeof(ClioDbContext).Assembly);
+    }
+}
