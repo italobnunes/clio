@@ -1,5 +1,8 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { api } from "@/lib/api/client";
+import { usuarioAtual } from "@/lib/sessao";
+import { sair } from "./(conta)/acoes";
 
 /**
  * Página provisória do esqueleto: prova a ligação web → API → banco
@@ -8,6 +11,12 @@ import { api } from "@/lib/api/client";
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-12 px-6 py-16">
+      <nav aria-label="Conta" className="-mb-6 flex min-h-10 items-center justify-end gap-4 text-sm">
+        <Suspense fallback={null}>
+          <AreaDaConta />
+        </Suspense>
+      </nav>
+
       <header className="flex flex-col gap-3">
         <h1 className="wordmark text-5xl text-accent-text">Clio</h1>
         <p className="font-literaria text-2xl italic text-text-secondary">
@@ -28,6 +37,39 @@ export default function Home() {
         </Suspense>
       </section>
     </main>
+  );
+}
+
+async function AreaDaConta() {
+  const usuario = await usuarioAtual();
+
+  if (!usuario) {
+    return (
+      <>
+        <Link href="/entrar" className="text-text-secondary hover:text-text">
+          Entrar
+        </Link>
+        <Link
+          href="/cadastro"
+          className="rounded-md bg-accent px-3 py-1.5 font-medium text-on-accent transition-colors hover:bg-accent-hover"
+        >
+          Criar conta
+        </Link>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <span className="text-text-secondary">
+        Olá, <span className="text-text">{usuario.nomeExibicao}</span>
+      </span>
+      <form action={sair}>
+        <button type="submit" className="rounded-md border border-border px-3 py-1.5 text-text transition-colors hover:bg-surface-raised">
+          Sair
+        </button>
+      </form>
+    </>
   );
 }
 

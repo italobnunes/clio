@@ -25,6 +25,100 @@ namespace Clio.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Clio.Domain.Contas.Perfil", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateTimeOffset>("DeclarouMaioridadeEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("declarou_maioridade_em");
+
+                    b.Property<string>("FusoHorario")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("fuso_horario");
+
+                    b.Property<string>("NomeExibicao")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("nome_exibicao");
+
+                    b.Property<DateTimeOffset>("TermosAceitosEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("termos_aceitos_em");
+
+                    b.HasKey("UsuarioId")
+                        .HasName("pk_perfis");
+
+                    b.ToTable("perfis", (string)null);
+                });
+
+            modelBuilder.Entity("Clio.Infrastructure.Autenticacao.SessaoRefresh", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<DateTimeOffset>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_em");
+
+                    b.Property<Guid>("FamiliaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("familia_id");
+
+                    b.Property<DateTimeOffset?>("RevogadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revogada_em");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("token_hash");
+
+                    b.Property<DateTimeOffset?>("UsadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("usada_em");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("user_agent");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sessoes_refresh");
+
+                    b.HasIndex("FamiliaId")
+                        .HasDatabaseName("ix_sessoes_refresh_familia_id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_sessoes_refresh_token_hash");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_sessoes_refresh_usuario_id");
+
+                    b.ToTable("sessoes_refresh", (string)null);
+                });
+
             modelBuilder.Entity("Clio.Infrastructure.Identity.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -270,6 +364,26 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasName("pk_usuario_tokens");
 
                     b.ToTable("usuario_tokens", (string)null);
+                });
+
+            modelBuilder.Entity("Clio.Domain.Contas.Perfil", b =>
+                {
+                    b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
+                        .WithOne()
+                        .HasForeignKey("Clio.Domain.Contas.Perfil", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_perfis_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Clio.Infrastructure.Autenticacao.SessaoRefresh", b =>
+                {
+                    b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_sessoes_refresh_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

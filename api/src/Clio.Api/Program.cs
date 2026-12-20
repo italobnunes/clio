@@ -1,7 +1,9 @@
+using System.Threading.RateLimiting;
 using Clio.Api.Endpoints;
 using Clio.Application;
 using Clio.Infrastructure;
 using Clio.Infrastructure.Persistence;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,6 +14,20 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi("v1");
 builder.Services.AddHealthChecks().AddDbContextCheck<ClioDbContext>("postgres");
 
+// O web (Next.js) chama a API pelo servidor e repassa o IP do visitante em X-Forwarded-For.
+// Por padrão só proxies em loopback são confiáveis; em produção, configurar KnownNetworks.
+builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor);
+
+// Limite de tentativas nos fluxos de conta, por IP (o bloqueio por conta fica com o Identity).
+var tentativasPorMinuto = builder.Configuration.GetValue("LimiteTentativas:AutenticacaoPorMinuto", 20);
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy(AutenticacaoEndpoints.PoliticaLimite, http => RateLimitPartition.GetFixedWindowLimiter(
+        http.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = tentativasPorMinuto, Window = TimeSpan.FromMinutes(1) }));
+});
+
 const string CorsWeb = "web";
 builder.Services.AddCors(options => options.AddPolicy(CorsWeb, policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:Origens").Get<string[]>() ?? [])
@@ -21,6 +37,7 @@ builder.Services.AddCors(options => options.AddPolicy(CorsWeb, policy => policy
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
@@ -30,11 +47,15 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors(CorsWeb);
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 
 var v1 = app.MapGroup("/v1");
 v1.MapStatusEndpoints();
+v1.MapAutenticacaoEndpoints();
 
 await app.RunAsync();
 

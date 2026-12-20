@@ -1,3 +1,5 @@
+using Clio.Domain.Contas;
+using Clio.Infrastructure.Autenticacao;
 using Clio.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -8,6 +10,9 @@ namespace Clio.Infrastructure.Persistence;
 public sealed class ClioDbContext(DbContextOptions<ClioDbContext> options)
     : IdentityDbContext<Usuario, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<Perfil> Perfis => Set<Perfil>();
+    public DbSet<SessaoRefresh> SessoesRefresh => Set<SessaoRefresh>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);

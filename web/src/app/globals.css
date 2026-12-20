@@ -50,6 +50,9 @@
   --accent: var(--gold-500);
   --accent-text: var(--gold-500);
   --accent-hover: var(--gold-300);
+  --on-accent: var(--midnight-900);
+  --danger: var(--terracotta-light);
+  --success: var(--verdigris-light);
   --spoiler-cover: var(--midnight-700);
   --timeline-band: var(--midnight-800);
   --status-desejado: var(--parchment-dim);
@@ -72,6 +75,9 @@
   --accent: var(--gold-500);
   --accent-text: var(--gold-ink);
   --accent-hover: var(--gold-700);
+  --on-accent: var(--midnight-900);
+  --danger: var(--terracotta);
+  --success: var(--verdigris-text);
   --spoiler-cover: var(--papyrus-edge);
   --timeline-band: var(--ivory);
   --status-desejado: var(--ink-600);
@@ -94,6 +100,9 @@
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
   --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
   --color-spoiler-cover: var(--spoiler-cover);
   --color-timeline-band: var(--timeline-band);
   --color-status-desejado: var(--status-desejado);

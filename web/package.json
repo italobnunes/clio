@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "api:gen": "openapi-typescript http://localhost:5080/openapi/v1.json -o src/lib/api/schema.d.ts"
   },
   "dependencies": {

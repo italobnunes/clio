@@ -85,6 +85,17 @@ api/
 - **Autorização** na API, por política: dono do recurso, papel (`usuario | moderador | admin`), visibilidade (privado, link, público) e bloqueios. Os requisitos de acesso de [07](07-modelo-de-dados.md#requisitos-de-acesso-sem-tecnologia) viram testes de integração.
 - **Apple:** exige conta Apple Developer (anual), necessária também para o app futuro.
 
+#### Como está implementado (Fase 0)
+- **Endpoints** em `/v1/auth`: `cadastro`, `confirmar-email`, `confirmar-email/reenviar`, `entrar`, `link`, `link/entrar`, `senha/esqueci`, `senha/redefinir`, `google`, `provedores`, `renovar` e `sair`, mais `GET /v1/eu`. Erros em ProblemDetails, com a extensão `codigo` (`credenciais_invalidas`, `email_nao_confirmado`, `conta_bloqueada`, `link_invalido`, `termos_necessarios`, `sessao_expirada`, `login_externo_indisponivel`).
+- **Senha:** mínimo de 10 caracteres, sem regras de composição (NIST 800-63B). Bloqueio de 15 min após 5 erros. E-mail confirmado é obrigatório para entrar.
+- **Sem enumeração de contas:** cadastro, link, reenvio e "esqueci a senha" sempre respondem 202. Se o e-mail já tem conta, o dono recebe um aviso por e-mail.
+- **Links por e-mail** (confirmação 3 h, acesso 15 min, redefinição 3 h) são de uso único: o *security stamp* é trocado ao usar. No web, a página do link só gasta o token **no clique do botão**, porque leitores de e-mail e antivírus abrem links sozinhos.
+- **Sessões** (`sessoes_refresh`): o refresh token (30 dias) é guardado como SHA-256 e organizado em famílias. Cada renovação gira o token. Reapresentar um token já usado, fora de uma tolerância de 30 s (abas concorrentes), revoga a família inteira. Redefinir a senha revoga todas as sessões.
+- **Google:** o ID token é validado com `Google.Apis.Auth`. Uma conta nova exige a declaração de 16+ e o aceite dos termos (`422 termos_necessarios`). Um e-mail já cadastrado é vinculado se o Google o der como verificado. O login fica habilitado só com `Autenticacao:GoogleClientIds` (API) e `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (web).
+- **Limite de tentativas** por IP nos fluxos de conta (`LimiteTentativas:AutenticacaoPorMinuto`, padrão 20). O web repassa `X-Forwarded-For`. Em produção, configurar `KnownProxies/KnownNetworks`.
+- **Web:** cookies `clio_at` e `clio_rt` (httpOnly, `SameSite=Lax`, `Secure` em produção). O `src/proxy.ts` renova a sessão quando o cookie de acesso expira. As Server Actions em `app/(conta)/acoes.ts` falam com a API.
+- **Configuração:** a chave JWT (`Autenticacao:Jwt:Chave`, ≥ 32 caracteres) e `Autenticacao:UrlWeb` são obrigatórias, e a API não sobe sem elas. Em dev, os e-mails caem no Mailpit (http://localhost:8025). **Pendente para produção:** persistir as chaves do Data Protection (senão os links pendentes morrem a cada deploy) e guardar a chave JWT num cofre de segredos.
+
 ### 3.4 Dados
 - **EF Core + Npgsql.** Migrações versionadas no repositório e aplicadas no deploy.
 - Tabelas e colunas em `snake_case` (convenção de nomes do EF), nomes de domínio em português, como nos docs.
@@ -187,7 +198,7 @@ clio/
 
 | # | Decisão | Opções | Recomendação inicial |
 |---|---|---|---|
-| T1 | Emissão de tokens | JWT + refresh próprios · OpenIddict (OIDC completo) | JWT próprio; migrar para OpenIddict se surgir necessidade de OIDC (terceiros) |
+| T1 | Emissão de tokens | JWT + refresh próprios · OpenIddict (OIDC completo) | ✅ **Decidido:** JWT (HS256) + refresh rotativo próprios ([§3.3](#33-autenticação-e-autorização)). Migrar para OpenIddict se surgir necessidade de OIDC (terceiros) |
 | T2 | Jobs | Hangfire · Quartz.NET | Hangfire (painel embutido, armazenamento em Postgres) |
 | T3 | Hospedagem de produção | VPS · Azure · Neon + container | Decidir com os dados do beta |
 | T4 | Web junto da API ou na Vercel | | Vercel no beta; reavaliar o custo comercial |

@@ -1,0 +1,48 @@
+namespace Clio.Domain.Contas;
+
+/// <summary>
+/// Dados de perfil de uma conta. A conta de acesso (e-mail, senha, logins) fica no Identity;
+/// o perfil guarda o que o produto usa. Ver docs/07-modelo-de-dados.md.
+/// </summary>
+public sealed class Perfil
+{
+    public const int NomeExibicaoMaximo = 60;
+    public const string FusoPadrao = "America/Sao_Paulo";
+
+    private Perfil() { } // EF Core
+
+    public Guid UsuarioId { get; private set; }
+    public string NomeExibicao { get; private set; } = "";
+    public string FusoHorario { get; private set; } = FusoPadrao;
+
+    /// <summary>Quando o usuário declarou ter 16 anos ou mais (D10).</summary>
+    public DateTimeOffset DeclarouMaioridadeEm { get; private set; }
+
+    public DateTimeOffset TermosAceitosEm { get; private set; }
+    public DateTimeOffset CriadoEm { get; private set; }
+
+    public static Perfil Criar(Guid usuarioId, string nomeExibicao, DateTimeOffset agora)
+    {
+        var nome = NormalizarNome(nomeExibicao);
+        if (nome.Length == 0)
+        {
+            throw new ArgumentException("Nome de exibição é obrigatório.", nameof(nomeExibicao));
+        }
+
+        return new Perfil
+        {
+            UsuarioId = usuarioId,
+            NomeExibicao = nome,
+            DeclarouMaioridadeEm = agora,
+            TermosAceitosEm = agora,
+            CriadoEm = agora,
+        };
+    }
+
+    /// <summary>Remove espaços extras e limita o tamanho.</summary>
+    public static string NormalizarNome(string? nome)
+    {
+        var limpo = string.Join(' ', (nome ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        return limpo.Length > NomeExibicaoMaximo ? limpo[..NomeExibicaoMaximo].TrimEnd() : limpo;
+    }
+}
