@@ -1,0 +1,192 @@
+# 10 · Stack e arquitetura
+
+> Decidido em 2026-12-20. Substitui a §12 do prompt original (React + Vite + Supabase).
+> Versões: usar as estáveis atuais no início do projeto. No .NET, a LTS vigente (.NET 10).
+
+## 1. Resumo das decisões
+
+| Camada | Escolha | Por quê |
+|---|---|---|
+| Plataforma | **Web instalável primeiro** (mobile-first); **app nativo numa fase futura** consumindo a mesma API | Um código só no lançamento, páginas públicas indexáveis (D19) e app sem retrabalho depois |
+| Backend | **Web API ASP.NET Core (C#)**, monolito modular | Regras de domínio centralizadas e testáveis; domínio do desenvolvedor; um contrato para web e app |
+| Banco | **PostgreSQL** padrão, em qualquer provedor | Modelo muito relacional; portabilidade total (`pg_dump`) |
+| Acesso a dados | **EF Core + Npgsql**; migrações controladas pela API | |
+| Autenticação | **ASP.NET Core Identity** com usuários no próprio banco; Google e Apple via login externo; magic link | Sem dependência de serviço pago; dados de usuário sob nosso controle (LGPD) |
+| Arquivos | **Cloudflare R2** (compatível com S3) | Sem custo de tráfego de saída; capas e avatares |
+| E-mail | Provedor transacional atrás de uma interface (Resend, Amazon SES ou Brevo) [T5] | Verificação, magic link, notificações |
+| Jobs | **Hangfire** com armazenamento em Postgres [T2] | Rankings diários, detecção de temporadas, limpeza |
+| Tempo real | **SignalR** (fase 3) | Notificações do fórum |
+| Front web | **Next.js + TypeScript + Tailwind + shadcn/ui** | SSR para páginas públicas, ecossistema mobile/offline maduro, base React para o app futuro |
+| App futuro | **Expo (React Native)** | Reaproveita o cliente tipado e os padrões do front |
+| **Fora** | ~~Supabase~~ | Com a API como única porta, sobrariam só Postgres, Auth e Storage, e todos têm substitutos abertos (ver histórico em [09](09-decisoes-pendentes.md)) |
+
+## 2. Visão geral
+
+```
+                    ┌──────────────────────────┐
+Navegador / PWA ───►│ Next.js (web)            │
+                    │  · SSR de páginas públicas│
+                    │  · sessão em cookie       │──┐
+                    └──────────────────────────┘  │  HTTPS + Bearer
+App Expo (futuro) ────────────────────────────────┤
+                                                  ▼
+                    ┌───────────────────────────────────────────┐
+                    │ API ASP.NET Core  (/v1, OpenAPI)          │
+                    │  Módulos: Contas · Catálogo · Biblioteca  │
+                    │  Anotações · Listas · Comunidade ·        │
+                    │  Moderação · Gamificação · Notificações   │
+                    │  Hangfire (jobs) · SignalR (fase 3)       │
+                    └──┬───────────┬───────────┬──────────┬─────┘
+                       ▼           ▼           ▼          ▼
+                  PostgreSQL   Cloudflare R2  E-mail   Catálogos externos
+                  (dados +     (imagens)      transac.  TMDB · Google Books ·
+                   Identity +                           Open Library
+                   Hangfire)
+```
+
+**Regra de ouro:** nenhum cliente acessa o banco, o storage ou os catálogos externos diretamente. Toda leitura e toda escrita passam pela API. A única exceção é o upload de imagem: a API gera uma URL assinada de curta duração e o cliente envia o arquivo direto para o R2.
+
+## 3. Backend (ASP.NET Core)
+
+### 3.1 Estrutura da solução
+Um **monolito modular**: um único deploy, com módulos separados por pasta e namespace. Microserviços não se justificam nesta escala.
+
+```
+api/
+  Clio.sln
+  src/
+    Clio.Domain/          entidades, enums, regras puras (estados/ciclos, spoiler, coroas)
+    Clio.Application/     casos de uso por módulo (comandos/consultas), validação, DTOs
+    Clio.Infrastructure/  EF Core, Identity, R2, e-mail, catálogos externos, Hangfire
+    Clio.Api/             endpoints, autenticação, OpenAPI, rate limiting, ProblemDetails
+  tests/
+    Clio.Domain.Tests/        unitários (máquina de estados, spoiler, regras de coroa)
+    Clio.Api.IntegrationTests/  Postgres real via Testcontainers
+```
+
+- Casos de uso como **handlers simples**, sem MediatR. Mapeamento **manual** ou gerado em compilação, sem AutoMapper. As duas bibliotecas passaram a ter licença comercial, e nenhuma é necessária aqui.
+- As regras de negócio dos docs [04](04-dominio-e-regras.md) e [06](06-gamificacao.md) moram em `Clio.Domain` e têm cobertura de teste obrigatória: transições de status, ciclos, "em dia", proteção contextual de spoiler e anti-abuso.
+
+### 3.2 Convenções da API
+- REST com versionamento no caminho (`/v1/...`); **OpenAPI** gerado pela própria API. Esse contrato é a fonte dos clientes web e app.
+- Erros no padrão **ProblemDetails** (RFC 9457), com mensagens em pt-BR para o usuário.
+- **Paginação por cursor** em listas longas (fórum, catálogo, biblioteca, Pergaminho do Tempo).
+- **Idempotência:** endpoints de escrita que podem vir da fila offline (progresso, mudança de status, anotação) aceitam o cabeçalho `Idempotency-Key`. A mesma chave nunca gera uma escrita duplicada.
+- **Rate limiting** com o middleware nativo, por usuário e por IP. Limites mais baixos para contas novas no fórum ([05](05-comunidade-e-moderacao.md)).
+- **Output caching** para respostas públicas (página de obra, lista pública, perfil público).
+- CORS restrito às origens do front.
+
+### 3.3 Autenticação e autorização
+- **ASP.NET Core Identity** guarda usuários, senhas (hash), logins externos e tokens no Postgres.
+- **Login social:** o cliente obtém o *ID token* do Google ou da Apple. A API valida esse token (assinatura, emissor e audiência), vincula ou cria a conta e emite os tokens do Clio. Esse fluxo serve igual para a web e para o app.
+- **Magic link:** token de uso único gerado pelo Identity, enviado por e-mail, com validade curta.
+- **Tokens do Clio:** *access token* JWT de vida curta (~15 min) mais *refresh token* rotativo, guardado com hash e revogável (logout, troca de senha, suspensão) [T1].
+- **Na web,** os tokens ficam em **cookies httpOnly** geridos pelo servidor do Next.js, nunca em `localStorage`.
+- **Autorização** na API, por política: dono do recurso, papel (`usuario | moderador | admin`), visibilidade (privado, link, público) e bloqueios. Os requisitos de acesso de [07](07-modelo-de-dados.md#requisitos-de-acesso-sem-tecnologia) viram testes de integração.
+- **Apple:** exige conta Apple Developer (anual), necessária também para o app futuro.
+
+### 3.4 Dados
+- **EF Core + Npgsql.** Migrações versionadas no repositório e aplicadas no deploy.
+- Tabelas e colunas em `snake_case` (convenção de nomes do EF), nomes de domínio em português, como nos docs.
+- Extensões do Postgres: `unaccent` e `pg_trgm` (busca em pt-BR tolerante a acentos e a erros de digitação) e `citext` (username sem diferenciar maiúsculas).
+- `jsonb` só onde o dado é realmente flexível (regra de coroa, flags de visibilidade, preferências).
+- **Datas:** tudo em UTC (`timestamptz`). Os cálculos que dependem do dia do usuário (sequência da Coroa da Constância, limite diário, meta anual) usam o **fuso do perfil**, com **NodaTime**.
+- Exclusão lógica (`deletado_em`) no conteúdo do fórum. A exclusão de conta é física para os dados pessoais e anonimiza o resto ([04 §8](04-dominio-e-regras.md#8-privacidade)).
+- **Busca:** Postgres full-text + trigram no lançamento. Um motor dedicado (ex.: Meilisearch) só se a busca virar gargalo [T6].
+
+### 3.5 Catálogos externos (D12)
+- Uma interface `ICatalogoExterno` por tipo, com um adaptador por fonte:
+  - **Filmes e séries:** TMDB (incluindo temporadas, episódios e duração).
+  - **Livros:** Google Books e Open Library (com ISBN).
+- Quando o usuário escolhe um resultado, a obra é **gravada no nosso banco** com `ids_externos`. Depois disso o app nunca depende da fonte para exibi-la.
+- Clientes HTTP com resiliência (retry, timeout, circuit breaker) e cache curto das buscas.
+- **Fallback obrigatório:** se a fonte falhar ou não houver chave configurada, a busca devolve só resultados locais mais a opção "cadastrar manualmente".
+- Job semanal para atualizar metadados de séries "em andamento" (novas temporadas → aviso "em dia").
+- ⚠️ **Antes de integrar:** confirmar os termos atuais de cada fonte (uso comercial, limites de chamada e atribuição obrigatória). O TMDB, por exemplo, exige atribuição visível no app.
+
+### 3.6 Imagens (R2)
+- Upload de capa e avatar por **URL assinada** gerada pela API. Depois do upload, a API valida tipo e tamanho e gera variantes redimensionadas.
+- Biblioteca de imagem com licença permissiva (ex.: SkiaSharp, MIT). A licença do ImageSharp é restrita conforme a receita da empresa [T7].
+- Capas de catálogos externos ficam como URL de origem (com cache via Next.js) e só são copiadas se os termos permitirem.
+
+### 3.7 Jobs (Hangfire)
+| Job | Frequência | Fase |
+|---|---|---|
+| Atualizar séries em andamento (novas temporadas) | semanal | 2 |
+| Avaliar coroas pendentes | após evento + diário | 4 |
+| Calcular `ranking_snapshot` | diário | 4 |
+| Exportação de dados do usuário (gera arquivo e envia link) | sob demanda | 1 |
+| Exclusão definitiva de conta (após carência) | diário | 1 |
+| Resumo semanal por e-mail | semanal | 3 |
+
+### 3.8 Observabilidade
+Logs estruturados sem dados pessoais (sem e-mail e sem texto de anotação), **OpenTelemetry** para traces e métricas, e rastreamento de erros (ex.: Sentry, que tem plano gratuito). Health checks para o host.
+
+## 4. Front web (Next.js)
+
+| Tema | Escolha |
+|---|---|
+| Framework | Next.js (App Router) + TypeScript estrito |
+| Estilo | Tailwind CSS com os **tokens semânticos** de [02](02-identidade-visual.md) como variáveis CSS (claro e escuro); shadcn/ui (Radix: acessibilidade de base) |
+| Fontes | Cinzel, Cormorant Garamond e Inter **servidas pelo próprio app** (otimização de fontes do Next), sem chamar o Google em tempo de execução |
+| Cliente da API | Gerado a partir do OpenAPI (ex.: `openapi-typescript` + `openapi-fetch`). Tipos sempre em sincronia com o backend. |
+| Dados no cliente | TanStack Query (cache, revalidação, atualizações otimistas do progresso) |
+| Formulários | react-hook-form + zod |
+| Gráficos | Recharts (Clepsidra, gráfico de ritmo, heatmap) |
+| Reordenar listas | dnd-kit |
+| Markdown | Renderização restrita (negrito, itálico, citação) e sanitizada |
+| Textos e datas | Textos centralizados (ex.: next-intl), só pt-BR no lançamento (D22); `Intl` para datas e números |
+| App instalável / offline | Service worker (ex.: Serwist): cache do acervo e **fila offline** em IndexedDB, cada item com `Idempotency-Key` |
+| Páginas públicas | SSR com cache e revalidação; metadados e imagem de prévia para compartilhamento |
+| Retrospectiva "Seu ano em Clio" | Imagem gerada no servidor (geração de imagem do Next) |
+| Testes | Vitest (componentes e utilitários) + Playwright (fluxos: registrar, progresso, ritual de encerramento, spoiler) |
+
+## 5. App futuro (Expo)
+Quando chegar a vez: Expo + React Native com o mesmo cliente gerado do OpenAPI, login social nativo (o mesmo fluxo de *ID token* da §3.3), push via Expo Notifications (a API ganha o registro de dispositivo), widget "continuar de onde parou". **A API já nasce pronta para isso:** autenticação por *bearer token*, versionamento e idempotência.
+
+## 6. Repositório
+
+```
+clio/
+  api/            solução .NET (§3.1)
+  web/            Next.js
+  docs/           esta documentação
+  assets/logo/    logo original + vetores
+  infra/
+    docker-compose.yml   Postgres · Mailpit (e-mail local) · MinIO (S3 local)
+  .github/workflows/     CI
+```
+
+**CI** (GitHub Actions) a cada PR: build e testes da API (com Testcontainers), lint, typecheck e testes do web, e verificação de que o cliente gerado do OpenAPI está em dia.
+
+## 7. Ambientes e hospedagem
+
+| Ambiente | API | Postgres | Web | Imagens | E-mail |
+|---|---|---|---|---|---|
+| **Dev** | local (`dotnet run`) | Docker | local (`next dev`) | MinIO (Docker) | Mailpit (Docker) |
+| **Beta fechado** | container (Railway ou Fly.io) | Neon (gratuito) | Vercel ou o mesmo host da API | R2 (gratuito) | provedor (gratuito) |
+| **Produção** [T3] | VPS com Docker **ou** Azure App Service | mesmo VPS (com backups no R2) **ou** Neon/Azure PostgreSQL | idem | R2 | provedor |
+
+- O plano gratuito da Vercel não permite uso comercial. Para a produção comercial, usar o plano pago ou hospedar o Next.js junto com a API.
+- **Backups:** diários, com retenção de 30 dias e **teste de restauração** antes do lançamento.
+- Preços e termos mudam: revisar na hora de contratar.
+
+## 8. Segurança e LGPD
+- HTTPS em tudo; segredos em variáveis de ambiente ou num cofre do provedor, nunca no repositório.
+- Hash de senha do Identity, bloqueio por tentativas, verificação de e-mail.
+- Rate limiting, CORS restrito, cabeçalhos de segurança no front, sanitização de markdown.
+- Endpoints de **exportação** e **exclusão** de dados desde a fase 1.
+- Região dos dados: se o banco ficar fora do Brasil, declarar a transferência internacional na política de privacidade.
+- Logs e erros sem dados pessoais.
+
+## 9. Decisões técnicas em aberto
+
+| # | Decisão | Opções | Recomendação inicial |
+|---|---|---|---|
+| T1 | Emissão de tokens | JWT + refresh próprios · OpenIddict (OIDC completo) | JWT próprio; migrar para OpenIddict se surgir necessidade de OIDC (terceiros) |
+| T2 | Jobs | Hangfire · Quartz.NET | Hangfire (painel embutido, armazenamento em Postgres) |
+| T3 | Hospedagem de produção | VPS · Azure · Neon + container | Decidir com os dados do beta |
+| T4 | Web junto da API ou na Vercel | | Vercel no beta; reavaliar o custo comercial |
+| T5 | Provedor de e-mail | Resend · Amazon SES · Brevo | O mais barato que entregue bem para provedores BR (Gmail, Outlook) |
+| T6 | Motor de busca dedicado | Postgres · Meilisearch | Postgres até que se prove insuficiente |
+| T7 | Biblioteca de imagem | SkiaSharp · NetVips · ImageSharp | SkiaSharp |
