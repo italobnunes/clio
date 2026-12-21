@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Avatar } from "@/components/avatar";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { Icones } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { exigirUsuario } from "@/lib/sessao";
 import { sair } from "../../(conta)/acoes";
+import { EditorAvatar } from "./editor-avatar";
 
 export const metadata: Metadata = { title: "Perfil" };
 
@@ -38,16 +40,14 @@ export default function PaginaPerfil() {
 async function CartaoConta() {
   const usuario = await exigirUsuario();
   return (
-    <section aria-label="Sua conta" className="flex items-center gap-4 rounded-lg border border-border bg-surface p-5">
-      <span
-        aria-hidden
-        className="flex size-14 shrink-0 items-center justify-center rounded-full border border-accent/50 font-display text-xl text-accent-text"
-      >
-        {usuario.nomeExibicao.slice(0, 1).toUpperCase()}
-      </span>
-      <div className="min-w-0">
-        <p className="truncate font-literaria text-2xl text-text">{usuario.nomeExibicao}</p>
-        <p className="truncate text-sm text-text-secondary">{usuario.email}</p>
+    <section aria-label="Sua conta" className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5 sm:flex-row sm:items-center">
+      <Avatar nome={usuario.nomeExibicao} imagem={usuario.avatar} sizes="4rem" className="size-16 text-2xl" />
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-literaria text-2xl text-text">{usuario.nomeExibicao}</p>
+          <p className="truncate text-sm text-text-secondary">{usuario.email}</p>
+        </div>
+        <EditorAvatar temAvatar={usuario.avatar !== null} />
       </div>
     </section>
   );

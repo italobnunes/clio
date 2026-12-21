@@ -18,11 +18,13 @@ namespace Clio.Api.IntegrationTests;
 public sealed class ClioApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     public const string UrlWeb = "http://web.teste";
+    public const string UrlImagens = "http://imagens.teste/clio";
 
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
     public CaixaDeEmailsFake Emails { get; } = new();
     public GoogleFake Google { get; } = new();
+    public ArmazenamentoFake Armazenamento { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -33,6 +35,11 @@ public sealed class ClioApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("Autenticacao:SegundosToleranciaReuso", "0");
         builder.UseSetting("Email:SmtpHost", "smtp.invalido");
         builder.UseSetting("LimiteTentativas:AutenticacaoPorMinuto", "10000");
+        builder.UseSetting("Armazenamento:Endpoint", "http://armazenamento.teste");
+        builder.UseSetting("Armazenamento:Bucket", "clio");
+        builder.UseSetting("Armazenamento:ChaveAcesso", "teste");
+        builder.UseSetting("Armazenamento:ChaveSecreta", "teste");
+        builder.UseSetting("Armazenamento:UrlPublica", UrlImagens);
 
         builder.ConfigureTestServices(services =>
         {
@@ -40,6 +47,8 @@ public sealed class ClioApiFactory : WebApplicationFactory<Program>, IAsyncLifet
             services.AddSingleton<IEnviadorEmail>(Emails);
             services.RemoveAll<IValidadorTokenGoogle>();
             services.AddSingleton<IValidadorTokenGoogle>(Google);
+            services.RemoveAll<Clio.Infrastructure.Imagens.IArmazenamento>();
+            services.AddSingleton<Clio.Infrastructure.Imagens.IArmazenamento>(Armazenamento);
         });
     }
 

@@ -1,0 +1,13 @@
+{
+  "identities": [
+    {
+      "name": "clio_api",
+      "credentials": [{ "accessKey": "clio_dev", "secretKey": "clio_dev_segredo" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    },
+    {
+      "name": "anonymous",
+      "actions": ["Read:clio"]
+    }
+  ]
+}

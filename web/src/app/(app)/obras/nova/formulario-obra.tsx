@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Capa } from "@/components/capa";
 import { Aviso, CLASSE_ENTRADA } from "@/components/formulario";
 import { Icones } from "@/components/icones";
+import { SeletorImagem } from "@/components/seletor-imagem";
 import { Button } from "@/components/ui/button";
 import {
   ROTULO_PAPEL,
@@ -433,6 +435,8 @@ export function FormularioObra({
         )}
       </Linha>
 
+      <CampoCapa />
+
       <ResultadoDuplicatas estado={estado} pendente={pendente} />
       {estado.mensagem && <Aviso estado={{ mensagem: estado.mensagem, tipo: "erro" }} />}
 
@@ -513,7 +517,11 @@ function ListaObras({ obras }: { obras: ObraResumo[] }) {
               href={`/obras/${o.id}`}
               className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
             >
-              <Icone aria-hidden className="size-5 shrink-0 text-text-tertiary" strokeWidth={1.5} />
+              {o.capa ? (
+                <Capa imagem={o.capa} tipo={o.tipo} sizes="2.5rem" className="w-10 rounded-sm" />
+              ) : (
+                <Icone aria-hidden className="size-5 shrink-0 text-text-tertiary" strokeWidth={1.5} />
+              )}
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-literaria text-lg text-text">
                   {o.titulo}
@@ -616,5 +624,52 @@ function Erros({ id, erros }: { id?: string; erros?: string[] }) {
     <p id={id} className="text-sm text-danger">
       {erros.join(" ")}
     </p>
+  );
+}
+
+/**
+ * Capa opcional: a imagem sobe para o armazenamento assim que escolhida, e o cadastro leva
+ * só o ID do envio. A API confere a imagem e gera os tamanhos ao confirmar, depois de criar a obra.
+ */
+function CampoCapa() {
+  const [capa, setCapa] = useState<{ envioId: string; previa: string } | null>(null);
+
+  useEffect(() => {
+    const previa = capa?.previa;
+    return () => {
+      if (previa) URL.revokeObjectURL(previa);
+    };
+  }, [capa]);
+
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-1.5 text-sm font-medium text-text">
+        Capa <span className="font-normal text-text-secondary">(opcional)</span>
+      </legend>
+      <div className="flex items-start gap-4">
+        <div aria-hidden className="aspect-[2/3] w-20 shrink-0 overflow-hidden rounded-md border border-border bg-surface">
+          {capa && (
+            // Prévia local do arquivo escolhido (blob:), antes de existir qualquer variante.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={capa.previa} alt="" className="size-full object-cover" />
+          )}
+        </div>
+        <SeletorImagem
+          rotulo="capa"
+          temImagem={capa !== null}
+          onEnviado={async (envioId, arquivo) => {
+            setCapa({ envioId, previa: URL.createObjectURL(arquivo) });
+            return null;
+          }}
+          onRemover={async () => {
+            setCapa(null);
+            return null;
+          }}
+          rotuloRemover="Tirar capa"
+          dica="JPEG, PNG ou WebP, até 5 MB. A capa é recortada em 2:3, pelo centro."
+        />
+      </div>
+      <input type="hidden" name="capaEnvioId" value={capa?.envioId ?? ""} />
+    </fieldset>
   );
 }

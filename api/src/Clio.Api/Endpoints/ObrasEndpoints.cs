@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Clio.Domain.Acervos;
 using Clio.Domain.Obras;
+using Clio.Infrastructure.Imagens;
 using Clio.Infrastructure.Obras;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -20,7 +21,7 @@ internal static class ObrasEndpoints
         var obras = v1.MapGroup("/obras").RequireAuthorization().WithTags("Obras");
 
         obras.MapPost("", async Task<Results<Created<ObraDetalheResposta>, ValidationProblem, ProblemHttpResult, UnauthorizedHttpResult>> (
-            CadastroObraRequisicao requisicao, ClaimsPrincipal principal, ServicoObras servico, CancellationToken ct) =>
+            CadastroObraRequisicao requisicao, ClaimsPrincipal principal, ServicoObras servico, UrlsImagem urls, CancellationToken ct) =>
         {
             if (UsuarioId(principal) is not { } usuarioId)
             {
@@ -30,7 +31,7 @@ internal static class ObrasEndpoints
             var resultado = await servico.CadastrarAsync(requisicao.ParaDominio(), requisicao.IgnorarSemelhantes, usuarioId, ct);
             return resultado switch
             {
-                ResultadoCadastroObra.Criada c => TypedResults.Created($"/v1/obras/{c.Obra.Id}", ObraDetalheResposta.De(c.Obra, usuarioId)),
+                ResultadoCadastroObra.Criada c => TypedResults.Created($"/v1/obras/{c.Obra.Id}", ObraDetalheResposta.De(c.Obra, usuarioId, urls)),
                 ResultadoCadastroObra.Invalida i => TypedResults.ValidationProblem(i.Erros, title: "Confira os dados da obra."),
                 ResultadoCadastroObra.Duplicada d => TypedResults.Problem(
                     title: "Esta obra já está cadastrada: o ISBN informado pertence a outra obra.",
@@ -38,7 +39,7 @@ internal static class ObrasEndpoints
                     extensions: new Dictionary<string, object?>
                     {
                         ["codigo"] = "obra_duplicada",
-                        ["obras"] = d.Existente is null ? Array.Empty<ObraResumoResposta>() : new[] { ObraResumoResposta.De(d.Existente) },
+                        ["obras"] = d.Existente is null ? Array.Empty<ObraResumoResposta>() : new[] { ObraResumoResposta.De(d.Existente, urls) },
                     }),
                 ResultadoCadastroObra.Semelhantes s => TypedResults.Problem(
                     title: "Encontramos obras parecidas. Confira se não é uma delas.",
@@ -46,7 +47,7 @@ internal static class ObrasEndpoints
                     extensions: new Dictionary<string, object?>
                     {
                         ["codigo"] = "obras_semelhantes",
-                        ["obras"] = s.Obras.Select(ObraResumoResposta.De).ToArray(),
+                        ["obras"] = s.Obras.Select(o => ObraResumoResposta.De(o, urls)).ToArray(),
                     }),
                 _ => throw new InvalidOperationException("Resultado de cadastro desconhecido."),
             };
@@ -56,7 +57,7 @@ internal static class ObrasEndpoints
         .WithSummary("Cadastra uma obra manualmente. 409 com codigo obra_duplicada (mesmo ISBN) ou obras_semelhantes (título e ano parecidos; reenvie com ignorarSemelhantes).");
 
         obras.MapGet("/{id:guid}", async Task<Results<Ok<ObraDetalheResposta>, NotFound, UnauthorizedHttpResult>> (
-            Guid id, ClaimsPrincipal principal, ServicoObras servico, CancellationToken ct) =>
+            Guid id, ClaimsPrincipal principal, ServicoObras servico, UrlsImagem urls, CancellationToken ct) =>
         {
             if (UsuarioId(principal) is not { } usuarioId)
             {
@@ -64,7 +65,7 @@ internal static class ObrasEndpoints
             }
 
             var obra = await servico.ObterAsync(id, usuarioId, ct);
-            return obra is null ? TypedResults.NotFound() : TypedResults.Ok(ObraDetalheResposta.De(obra, usuarioId));
+            return obra is null ? TypedResults.NotFound() : TypedResults.Ok(ObraDetalheResposta.De(obra, usuarioId, urls));
         })
         .WithName("ObterObra")
         .WithSummary("Obra visível para quem pede: validada, ou pendente cadastrada pela própria pessoa.");
@@ -106,10 +107,10 @@ internal sealed record CadastroObraRequisicao(
 internal sealed record GeneroResposta(string Slug, string Nome);
 
 internal sealed record ObraResumoResposta(
-    Guid Id, TipoObra Tipo, string Titulo, string? TituloOriginal, int? Ano, StatusValidacao StatusValidacao, string? CreditoPrincipal)
+    Guid Id, TipoObra Tipo, string Titulo, string? TituloOriginal, int? Ano, StatusValidacao StatusValidacao, string? CreditoPrincipal, ImagemResposta? Capa)
 {
-    public static ObraResumoResposta De(ObraResumo o) =>
-        new(o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.StatusValidacao, o.CreditoPrincipal);
+    public static ObraResumoResposta De(ObraResumo o, UrlsImagem urls) =>
+        new(o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.StatusValidacao, o.CreditoPrincipal, ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao)));
 }
 
 internal sealed record TemporadaResposta(int Numero, string? Titulo, int TotalEpisodios, int? DuracaoMediaEpisodioMin);
@@ -134,9 +135,11 @@ internal sealed record ObraDetalheResposta(
     int TotalEpisodios,
     IReadOnlyList<CreditoResposta> Creditos,
     IReadOnlyList<GeneroResposta> Generos,
-    IReadOnlyList<IdExternoResposta> IdsExternos)
+    IReadOnlyList<IdExternoResposta> IdsExternos,
+    ImagemResposta? Capa,
+    bool PodeEditarCapa)
 {
-    public static ObraDetalheResposta De(Obra o, Guid usuarioId) => new(
+    public static ObraDetalheResposta De(Obra o, Guid usuarioId, UrlsImagem urls) => new(
         o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.Sinopse, o.TotalPaginas, o.DuracaoMin, o.SituacaoPublicacao,
         o.StatusValidacao,
         o.CriadaPor == usuarioId,
@@ -144,5 +147,7 @@ internal sealed record ObraDetalheResposta(
         o.TotalEpisodios,
         [.. o.Creditos.OrderBy(c => c.Ordem).Select(c => new CreditoResposta(c.PessoaId, c.Pessoa.Nome, c.Papel))],
         [.. o.Generos.OrderBy(g => g.Nome).Select(g => new GeneroResposta(g.Slug, g.Nome))],
-        [.. o.IdsExternos.Select(i => new IdExternoResposta(i.Fonte, i.Valor))]);
+        [.. o.IdsExternos.Select(i => new IdExternoResposta(i.Fonte, i.Valor))],
+        ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao)),
+        o.PodeEditarCapa(usuarioId));
 }

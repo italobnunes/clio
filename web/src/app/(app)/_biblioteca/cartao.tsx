@@ -1,27 +1,11 @@
 import Link from "next/link";
+import { Capa } from "@/components/capa";
 import { Estrelas } from "@/components/estrelas";
 import { Icones } from "@/components/icones";
 import { cn } from "@/lib/utils";
 import { descreverProgresso, formatarData, fracao, type ItemBiblioteca } from "@/lib/biblioteca";
 import { formatarAno } from "@/lib/obras";
 import { ProgressoRapido } from "./progresso-rapido";
-
-/** A capa (upload ou catálogo externo) chega na 1.9; até lá, o título sobre o medalhão do acervo. */
-function Capa({ item, pequena = false }: { item: ItemBiblioteca; pequena?: boolean }) {
-  const Icone = Icones[item.obra.tipo];
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        "flex aspect-[2/3] shrink-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-md border border-border bg-surface text-center",
-        pequena ? "w-10" : "w-full p-3",
-      )}
-    >
-      <Icone className={cn("text-accent-text", pequena ? "size-4" : "size-6")} strokeWidth={1.5} />
-      {!pequena && <span className="line-clamp-3 font-literaria text-sm leading-tight text-text-secondary">{item.obra.titulo}</span>}
-    </div>
-  );
-}
 
 /** Uma linha sobre onde a obra está, conforme a aba. */
 function Situacao({ item }: { item: ItemBiblioteca }) {
@@ -94,7 +78,7 @@ function Credito({ item }: { item: ItemBiblioteca }) {
 export function CartaoObra({ item }: { item: ItemBiblioteca }) {
   return (
     <li className="group relative flex flex-col gap-2">
-      <Capa item={item} />
+      <Capa imagem={item.obra.capa} tipo={item.obra.tipo} titulo={item.obra.titulo} sizes="(min-width: 1280px) 10rem, (min-width: 768px) 18vw, (min-width: 640px) 22vw, 31vw" className="w-full" />
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="line-clamp-2 text-sm font-medium text-text">
           <Link
@@ -119,7 +103,7 @@ export function CartaoObra({ item }: { item: ItemBiblioteca }) {
 export function LinhaObra({ item, className }: { item: ItemBiblioteca; className?: string }) {
   return (
     <li className={cn("group relative flex items-center gap-3", className ?? "border-b border-border py-3 last:border-b-0")}>
-      <Capa item={item} pequena />
+      <Capa imagem={item.obra.capa} tipo={item.obra.tipo} sizes="2.5rem" className="w-10 p-0 [&_svg]:size-4" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <h3 className="truncate text-sm font-medium text-text">
           <Link

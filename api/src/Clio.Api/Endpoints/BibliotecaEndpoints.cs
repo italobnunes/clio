@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Clio.Domain.Acervos;
 using Clio.Domain.Biblioteca;
 using Clio.Domain.Obras;
+using Clio.Infrastructure.Imagens;
 using Clio.Infrastructure.Biblioteca;
 using Clio.Infrastructure.Obras;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -18,7 +19,7 @@ internal static class BibliotecaEndpoints
         v1.MapGet("/biblioteca", async Task<Results<Ok<BibliotecaResposta>, ValidationProblem, UnauthorizedHttpResult>> (
             string? acervo, string? status, string? genero, int? ano, string? ordem, int? pagina, int? tamanho,
             decimal? nota, string? consumo, bool? favoritos,
-            ClaimsPrincipal principal, ServicoBiblioteca servico, CancellationToken ct) =>
+            ClaimsPrincipal principal, ServicoBiblioteca servico, UrlsImagem urls, CancellationToken ct) =>
         {
             if (!Guid.TryParse(principal.FindFirstValue("sub"), out var usuarioId))
             {
@@ -51,7 +52,7 @@ internal static class BibliotecaEndpoints
 
             var filtro = new FiltroBiblioteca(
                 tipo, aba, genero, ano, ordenacao, pagina ?? 1, tamanho ?? TamanhoPadrao, nota, consumo, favoritos ?? false);
-            return TypedResults.Ok(BibliotecaResposta.De(await servico.ListarAsync(usuarioId, filtro, ct), filtro.Pagina));
+            return TypedResults.Ok(BibliotecaResposta.De(await servico.ListarAsync(usuarioId, filtro, ct), filtro.Pagina, urls));
         })
         .RequireAuthorization()
         .WithTags("Biblioteca")
@@ -95,7 +96,8 @@ internal sealed record ObraItemResposta(
     StatusValidacao StatusValidacao,
     SituacaoPublicacao? SituacaoPublicacao,
     IReadOnlyList<string> Generos,
-    IReadOnlyList<TemporadaCurtaResposta> Temporadas);
+    IReadOnlyList<TemporadaCurtaResposta> Temporadas,
+    ImagemResposta? Capa);
 
 internal sealed record ItemBibliotecaResposta(
     Guid RegistroId,
@@ -110,7 +112,7 @@ internal sealed record ItemBibliotecaResposta(
     bool Aclamado,
     ProgressoResposta Progresso)
 {
-    public static ItemBibliotecaResposta De(ItemBiblioteca item)
+    public static ItemBibliotecaResposta De(ItemBiblioteca item, UrlsImagem urls)
     {
         var (r, o, progresso) = item;
         var ciclo = r.CicloAtual;
@@ -120,7 +122,8 @@ internal sealed record ItemBibliotecaResposta(
             new ObraItemResposta(
                 o.Id, o.Tipo, o.Titulo, o.Ano, resumo.CreditoPrincipal, o.StatusValidacao, o.SituacaoPublicacao,
                 [.. o.Generos.Select(g => g.Slug)],
-                [.. o.Temporadas.OrderBy(t => t.Numero).Select(t => new TemporadaCurtaResposta(t.Numero, t.TotalEpisodios))]),
+                [.. o.Temporadas.OrderBy(t => t.Numero).Select(t => new TemporadaCurtaResposta(t.Numero, t.TotalEpisodios))],
+                ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao))),
             r.Status,
             ciclo.Numero,
             DataResposta.De(ciclo.Inicio),
@@ -148,8 +151,8 @@ internal sealed record BibliotecaResposta(
     private static readonly StatusRegistro[] Abas =
         [StatusRegistro.EmCurso, StatusRegistro.EmPausa, StatusRegistro.Desejado, StatusRegistro.Concluido, StatusRegistro.Abandonado];
 
-    public static BibliotecaResposta De(PaginaBiblioteca p, int pagina) => new(
-        [.. p.Itens.Select(ItemBibliotecaResposta.De)],
+    public static BibliotecaResposta De(PaginaBiblioteca p, int pagina, UrlsImagem urls) => new(
+        [.. p.Itens.Select(i => ItemBibliotecaResposta.De(i, urls))],
         pagina,
         p.TemMais,
         [.. Abas.Select(s => new ContagemStatusResposta(s, p.Contagem.GetValueOrDefault(s)))],

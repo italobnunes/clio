@@ -19,7 +19,7 @@ docs/    Documentação de produto
 Pré-requisitos: .NET SDK 10, Node 22 + pnpm, Docker.
 
 ```bash
-# 1. Serviços de apoio: Postgres (porta 5434) e Mailpit (http://localhost:8025)
+# 1. Serviços de apoio: Postgres (porta 5434), Mailpit (http://localhost:8025) e SeaweedFS (S3, porta 8334)
 docker compose -f infra/docker-compose.yml up -d
 
 # 2. API: aplica as migrações e sobe em http://localhost:5080

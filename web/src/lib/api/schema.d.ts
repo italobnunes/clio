@@ -145,6 +145,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/imagens/envios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Autoriza o envio de uma imagem (JPEG, PNG ou WebP, até 5 MB). Envie o arquivo com PUT na url, com o Content-Type informado, e confirme com o id em PUT /v1/obras/{id}/capa ou PUT /v1/eu/avatar. */
+        post: operations["PedirEnvioImagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/obras/{id}/capa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Troca a capa de uma obra pendente cadastrada por quem pede. 403 com codigo capa_bloqueada nas demais. */
+        put: operations["DefinirCapa"];
+        post?: never;
+        /** Tira a capa de uma obra pendente cadastrada por quem pede. */
+        delete: operations["RemoverCapa"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Troca o avatar da conta (recortado em quadrado). */
+        put: operations["DefinirAvatar"];
+        post?: never;
+        /** Tira o avatar da conta. */
+        delete: operations["RemoverAvatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/cadastro": {
         parameters: {
             query?: never;
@@ -713,6 +766,20 @@ export interface components {
             email: string;
             senha: string;
         };
+        EnvioImagemRequisicao: {
+            tipo: null | string;
+            /** Format: int64 */
+            tamanho: number | string;
+        };
+        EnvioImagemResposta: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            metodo: string;
+            tipo: string;
+            /** Format: date-time */
+            expiraEm: string;
+        };
         EpisodioResposta: {
             /** Format: int32 */
             temporada: number | string;
@@ -725,6 +792,7 @@ export interface components {
             email: string;
             nomeExibicao: string;
             fusoHorario: string;
+            avatar: null | components["schemas"]["ImagemResposta"];
         };
         EventoStatusResposta: {
             de: null | components["schemas"]["StatusRegistro"];
@@ -766,6 +834,14 @@ export interface components {
         IdExternoResposta: {
             fonte: components["schemas"]["FonteExterna"];
             valor: string;
+        };
+        ImagemRequisicao: {
+            /** Format: uuid */
+            envioId: null | string;
+        };
+        ImagemResposta: {
+            url: string;
+            variantes: components["schemas"]["VarianteImagemResposta"][];
         };
         ItemBibliotecaResposta: {
             /** Format: uuid */
@@ -829,6 +905,8 @@ export interface components {
             creditos: components["schemas"]["CreditoResposta"][];
             generos: components["schemas"]["GeneroResposta"][];
             idsExternos: components["schemas"]["IdExternoResposta"][];
+            capa: null | components["schemas"]["ImagemResposta"];
+            podeEditarCapa: boolean;
         };
         ObraExternaResposta: {
             fonte: components["schemas"]["FonteExterna"];
@@ -852,6 +930,7 @@ export interface components {
             situacaoPublicacao: null | components["schemas"]["SituacaoPublicacao"];
             generos: string[];
             temporadas: components["schemas"]["TemporadaCurtaResposta"][];
+            capa: null | components["schemas"]["ImagemResposta"];
         };
         ObraResumoResposta: {
             /** Format: uuid */
@@ -863,6 +942,7 @@ export interface components {
             ano: null | number | string;
             statusValidacao: components["schemas"]["StatusValidacao"];
             creditoPrincipal: null | string;
+            capa: null | components["schemas"]["ImagemResposta"];
         };
         OndeConsumiuRequisicao: {
             tags: null | string[];
@@ -1019,6 +1099,13 @@ export interface components {
             para: components["schemas"]["StatusRegistro"];
             data: null | components["schemas"]["DataRequisicao"];
             motivo: null | string;
+        };
+        VarianteImagemResposta: {
+            /** Format: int32 */
+            largura: number | string;
+            /** Format: int32 */
+            altura: number | string;
+            url: string;
         };
         /** @enum {unknown} */
         VisibilidadeAnotacao: "privada";
@@ -1292,6 +1379,194 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+        };
+    };
+    PedirEnvioImagem: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvioImagemRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvioImagemResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DefinirCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImagemRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagemResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RemoverCapa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DefinirAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImagemRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImagemResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RemoverAvatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

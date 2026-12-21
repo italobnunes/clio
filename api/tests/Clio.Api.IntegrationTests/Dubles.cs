@@ -58,3 +58,49 @@ public sealed class GoogleFake : IValidadorTokenGoogle
     public Task<IdentidadeExterna?> ValidarAsync(string idToken, CancellationToken ct) =>
         Task.FromResult(_tokens.TryGetValue(idToken, out var identidade) ? identidade : null);
 }
+
+/// <summary>Armazenamento em memória. As URLs de envio apontam para cá; o teste "envia" com <see cref="Colocar"/>.</summary>
+public sealed class ArmazenamentoFake : Clio.Infrastructure.Imagens.IArmazenamento
+{
+    public const string Base = "http://armazenamento.teste/";
+
+    private readonly ConcurrentDictionary<string, (byte[] Dados, string Tipo)> _objetos = new();
+
+    public IReadOnlyCollection<string> Chaves => [.. _objetos.Keys];
+
+    public byte[]? Dados(string chave) => _objetos.TryGetValue(chave, out var o) ? o.Dados : null;
+
+    /// <summary>Faz o papel do cliente: PUT na URL assinada.</summary>
+    public void Colocar(string urlEnvio, byte[] dados, string tipo) =>
+        _objetos[new Uri(urlEnvio).AbsolutePath.TrimStart('/')] = (dados, tipo);
+
+    public Task<Uri> GerarUrlEnvioAsync(string chave, string tipo, DateTimeOffset expiraEm, CancellationToken ct) =>
+        Task.FromResult(new Uri(Base + chave));
+
+    public Task<Clio.Infrastructure.Imagens.ObjetoArmazenado?> LerAsync(string chave, long tamanhoMaximo, CancellationToken ct) =>
+        Task.FromResult(_objetos.TryGetValue(chave, out var o)
+            ? new Clio.Infrastructure.Imagens.ObjetoArmazenado(o.Dados.Length, o.Dados.Length > tamanhoMaximo ? null : o.Dados)
+            : null);
+
+    public Task GravarAsync(string chave, byte[] dados, string tipo, CancellationToken ct)
+    {
+        _objetos[chave] = (dados, tipo);
+        return Task.CompletedTask;
+    }
+
+    public Task ApagarAsync(string chave, CancellationToken ct)
+    {
+        _objetos.TryRemove(chave, out _);
+        return Task.CompletedTask;
+    }
+
+    public Task ApagarPrefixoAsync(string prefixo, CancellationToken ct)
+    {
+        foreach (var chave in _objetos.Keys.Where(k => k.StartsWith(prefixo, StringComparison.Ordinal)))
+        {
+            _objetos.TryRemove(chave, out _);
+        }
+
+        return Task.CompletedTask;
+    }
+}

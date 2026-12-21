@@ -27,8 +27,25 @@ services:
       - "${CLIO_SMTP_PORT:-1025}:1025"
       - "${CLIO_MAILPIT_UI_PORT:-8025}:8025"
 
-  # Armazenamento compatível com S3 (substituto local do Cloudflare R2)
-  # entra quando o upload de imagens for implementado (fase 1).
+  # Armazenamento compatível com S3, substituto local do Cloudflare R2 (capas e avatares).
+  # Chaves só de desenvolvimento em seaweedfs/s3.dev.json; leitura anônima no bucket "clio",
+  # como o domínio público do R2. Porta 8334 no host (a 8333 costuma estar ocupada).
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command:
+      - mini
+      - -dir=/data
+      - -bucket=clio
+      - -s3.config=/etc/clio/s3.json
+      - -master.telemetry=false
+      - -admin.ui=false
+      - -mq.broker=false
+    ports:
+      - "${CLIO_S3_PORT:-8334}:8333"
+    volumes:
+      - storage:/data
+      - ./seaweedfs/s3.dev.json:/etc/clio/s3.json:ro
 
 volumes:
   pgdata:
+  storage:

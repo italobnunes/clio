@@ -15,7 +15,8 @@ public sealed record ObraResumo(
     string? TituloOriginal,
     int? Ano,
     StatusValidacao StatusValidacao,
-    string? CreditoPrincipal);
+    string? CreditoPrincipal,
+    Guid? CapaVersao);
 
 public abstract record ResultadoCadastroObra
 {
@@ -171,5 +172,6 @@ public sealed class ServicoObras(ClioDbContext db, TimeProvider relogio)
 
     public static ObraResumo Resumir(Obra o) => new(
         o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.StatusValidacao,
-        o.Creditos.OrderBy(c => c.Ordem).Select(c => c.Pessoa.Nome).FirstOrDefault());
+        o.Creditos.OrderBy(c => c.Ordem).Select(c => c.Pessoa.Nome).FirstOrDefault(),
+        o.CapaVersao);
 }

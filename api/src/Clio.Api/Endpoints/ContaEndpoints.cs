@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Clio.Domain.Contas;
+using Clio.Infrastructure.Imagens;
 using Clio.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -14,19 +15,22 @@ internal static class ContaEndpoints
         var eu = v1.MapGroup("/eu").RequireAuthorization().WithTags("Conta");
 
         eu.MapGet("", async Task<Results<Ok<EuResposta>, UnauthorizedHttpResult>> (
-            ClaimsPrincipal principal, ClioDbContext db, CancellationToken ct) =>
+            ClaimsPrincipal principal, ClioDbContext db, UrlsImagem urls, CancellationToken ct) =>
         {
             if (UsuarioId(principal) is not { } id)
             {
                 return TypedResults.Unauthorized();
             }
 
-            var resposta = await db.Perfis
+            var linha = await db.Perfis
                 .Where(p => p.UsuarioId == id)
-                .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new EuResposta(u.Id, u.Email!, p.NomeExibicao, p.FusoHorario))
+                .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new { u.Id, u.Email, p.NomeExibicao, p.FusoHorario, p.AvatarVersao })
                 .SingleOrDefaultAsync(ct);
 
-            return resposta is null ? TypedResults.Unauthorized() : TypedResults.Ok(resposta);
+            return linha is null
+                ? TypedResults.Unauthorized()
+                : TypedResults.Ok(new EuResposta(
+                    linha.Id, linha.Email!, linha.NomeExibicao, linha.FusoHorario, ImagemResposta.De(urls.Avatar(linha.Id, linha.AvatarVersao))));
         })
         .WithName("ObterEu")
         .WithSummary("Dados da conta autenticada.");
@@ -96,7 +100,7 @@ internal static class ContaEndpoints
         Guid.TryParse(principal.FindFirstValue("sub"), out var id) ? id : null;
 }
 
-internal sealed record EuResposta(Guid Id, string Email, string NomeExibicao, string FusoHorario);
+internal sealed record EuResposta(Guid Id, string Email, string NomeExibicao, string FusoHorario, ImagemResposta? Avatar);
 
 internal sealed record PreferenciasResposta(Tema Tema, ModoSpoiler ModoSpoiler)
 {

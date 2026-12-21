@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { api, apiDaRequisicao } from "@/lib/api/client";
+import type { Imagem } from "@/lib/imagens";
 import { COOKIE_TEMA, COOKIE_TEMA_MAX_AGE, type Tema } from "@/lib/tema";
 import { COOKIE_ACESSO, COOKIE_RENOVACAO, opcoesDoCookie, type TokensDeSessao } from "@/lib/sessao-cookies";
 
@@ -9,6 +10,7 @@ export type UsuarioAtual = {
   id: string;
   email: string;
   nomeExibicao: string;
+  avatar: Imagem | null;
 };
 
 /** Grava a sessão em cookies httpOnly. Só funciona em Server Actions e Route Handlers. */
@@ -55,7 +57,7 @@ export async function usuarioAtual(): Promise<UsuarioAtual | null> {
   const { data } = await cliente.GET("/v1/eu").catch(() => ({ data: undefined }));
   if (!data) return null;
 
-  return { id: data.id, email: data.email, nomeExibicao: data.nomeExibicao };
+  return { id: data.id, email: data.email, nomeExibicao: data.nomeExibicao, avatar: data.avatar };
 }
 
 /**

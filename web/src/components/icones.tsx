@@ -14,6 +14,7 @@ import {
   Search,
   Stamp,
   Star,
+  ImageUp,
   TriangleAlert,
   X,
   UserRound,
@@ -51,6 +52,7 @@ export const Icones = {
   selo: Stamp, // lacre de cera: conteúdo com spoiler (docs/02, mapa de ícones)
   favorito: Lucerna, // lucerna (D7)
   estrela: Star,
+  imagem: ImageUp,
   grade: LayoutGrid,
   lista: List,
   // Acervos (docs/02, mapa de ícones)

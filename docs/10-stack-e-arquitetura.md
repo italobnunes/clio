@@ -127,6 +127,18 @@ api/
 - Biblioteca de imagem com licença permissiva (ex.: SkiaSharp, MIT). A licença do ImageSharp é restrita conforme a receita da empresa [T7].
 - Capas de catálogos externos ficam como URL de origem (com cache via Next.js) e só são copiadas se os termos permitirem.
 
+*Implementado na 1.9:*
+- **Fluxo:**
+  1. `POST /v1/imagens/envios` com tipo e tamanho: a API devolve uma URL assinada de PUT (10 minutos) para `envios/{usuário}/{envio}`.
+  2. O navegador manda o arquivo direto para o armazenamento.
+  3. `PUT /v1/obras/{id}/capa` ou `PUT /v1/eu/avatar` com o `envioId`. A API lê o arquivo, confere o conteúdo de novo e grava as variantes numa versão nova. Depois apaga o envio e a versão anterior. `DELETE` nas mesmas rotas tira a imagem.
+- **Regras:** JPEG, PNG ou WebP, até 5 MB, com lados entre 64 e 6000 px. O original não é guardado.
+- **Variantes:** WebP, recortadas no centro, sem metadados e com a orientação EXIF aplicada. Capa 2:3 em 160, 320 e 640 px de largura; avatar quadrado em 64, 128 e 256 px. Ficam em `capas/{obra}/{versão}/{largura}.webp` (ou `avatares/…`), com cache imutável: trocar a imagem muda a URL.
+- **Respostas:** obra (detalhe, busca e biblioteca) e `/v1/eu` trazem `capa`/`avatar` com `url` (a variante do meio) e `variantes`, para o `srcset`.
+- **Quem troca a capa:** quem cadastrou, enquanto a obra está pendente (`podeEditarCapa`). Em obra validada, 403 `capa_bloqueada`: a troca passa pela moderação (fase 3).
+- **Capas externas:** a URL de origem entra com os adaptadores, na 1.10.
+- **Produção (R2):** configurar uma regra de ciclo de vida que apague `envios/` com mais de 1 dia, para envios que nunca foram confirmados. O bucket precisa de domínio público (`Armazenamento:UrlPublica`) e de CORS liberando PUT a partir do domínio da web.
+
 ### 3.7 Jobs (Hangfire)
 | Job | Frequência | Fase |
 |---|---|---|
@@ -173,11 +185,12 @@ clio/
   docs/           esta documentação
   assets/logo/    logo original + vetores
   infra/
-    docker-compose.yml   Postgres (porta 5434) · Mailpit (e-mail local)
+    docker-compose.yml   Postgres (porta 5434) · Mailpit (e-mail local) · SeaweedFS (S3, porta 8334)
+    seaweedfs/s3.dev.json  chaves S3 só de desenvolvimento
   .github/workflows/     CI
 ```
 
-**Storage local (S3):** entra quando o upload de imagens for implementado (fase 1). O MinIO anunciou o fim da distribuição de binários e imagens da edição comunitária (confirmar antes de escolher); candidatos: SeaweedFS (já usado em outro projeto local) ou Garage.
+**Storage local (S3):** ✅ SeaweedFS (`weed mini`) no compose, desde a 1.9, na porta 8334, com o bucket `clio` de leitura anônima (como o domínio público do R2). As chaves de desenvolvimento ficam em `infra/seaweedfs/s3.dev.json`. Foi escolhido no lugar do Garage por já estar em uso em outro projeto local e por aceitar CORS sem configuração extra. O MinIO saiu da disputa ao encerrar a distribuição da edição comunitária.
 
 **CI** (GitHub Actions) a cada push na `main` e a cada PR: build e testes da API (com Testcontainers), verificação de migrações pendentes, lint, typecheck e build do web. *A seguir:* verificar que o cliente gerado do OpenAPI está em dia.
 
@@ -213,4 +226,4 @@ clio/
 | T4 | Web junto da API ou na Vercel | | Vercel no beta; reavaliar o custo comercial |
 | T5 | Provedor de e-mail | Resend · Amazon SES · Brevo | O mais barato que entregue bem para provedores BR (Gmail, Outlook) |
 | T6 | Motor de busca dedicado | Postgres · Meilisearch | Postgres até que se prove insuficiente |
-| T7 | Biblioteca de imagem | SkiaSharp · NetVips · ImageSharp | SkiaSharp |
+| T7 | Biblioteca de imagem | SkiaSharp · NetVips · ImageSharp | ✅ **Decidido:** SkiaSharp (MIT), na 1.9 ([§3.6](#36-imagens-r2)) |

@@ -36,6 +36,9 @@ public sealed class Obra
     /// <summary>Usuário que cadastrou (null para obras vindas de catálogo externo).</summary>
     public Guid? CriadaPor { get; private set; }
 
+    /// <summary>Versão da capa enviada (as variantes ficam em capas/{obra}/{versão}/); nula sem capa.</summary>
+    public Guid? CapaVersao { get; private set; }
+
     public DateTimeOffset CriadaEm { get; private set; }
 
     /// <summary>Formas comparáveis dos títulos, para achar duplicatas.</summary>
@@ -103,6 +106,20 @@ public sealed class Obra
         }
 
         return obra;
+    }
+
+    /// <summary>
+    /// Quem pode trocar a capa: quem cadastrou, enquanto a obra está pendente. Em obra validada,
+    /// a troca passa pela moderação (fase 3).
+    /// </summary>
+    public bool PodeEditarCapa(Guid usuarioId) => StatusValidacao == StatusValidacao.Pendente && CriadaPor == usuarioId;
+
+    /// <summary>Troca a capa; devolve a versão anterior, para apagar as variantes antigas.</summary>
+    public Guid? DefinirCapa(Guid? versao)
+    {
+        var anterior = CapaVersao;
+        CapaVersao = versao;
+        return anterior;
     }
 
     /// <summary>Quem pode ver: obras validadas para todos; pendentes e rejeitadas só para quem criou.</summary>

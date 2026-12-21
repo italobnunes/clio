@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, cache } from "react";
+import { Capa } from "@/components/capa";
 import { EstadoVazio } from "@/components/estado-vazio";
-import { Icones } from "@/components/icones";
 import { apiDaRequisicao } from "@/lib/api/client";
 import type { Anotacoes } from "@/lib/anotacoes";
 import type { Registro } from "@/lib/biblioteca";
@@ -16,6 +16,7 @@ import {
   type ObraDetalhe,
   type PapelCredito,
 } from "@/lib/obras";
+import { EditorCapa } from "./editor-capa";
 import { MeuRegistro } from "./meu-registro";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,16 +51,17 @@ export async function generateMetadata({ params }: PageProps<"/obras/[id]">): Pr
 }
 
 /** Página da obra (docs/03 §2.5): cabeçalho e "na minha biblioteca". Progresso, nota e anotações chegam nas próximas entregas. */
-export default function PaginaObra({ params }: PageProps<"/obras/[id]">) {
+export default function PaginaObra({ params, searchParams }: PageProps<"/obras/[id]">) {
   return (
     <Suspense fallback={<EsqueletoCabecalho />}>
-      <ConteudoObra params={params} />
+      <ConteudoObra params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ConteudoObra({ params }: Pick<PageProps<"/obras/[id]">, "params">) {
+async function ConteudoObra({ params, searchParams }: Pick<PageProps<"/obras/[id]">, "params" | "searchParams">) {
   const { id } = await params;
+  const erroCapa = (await searchParams).capa === "erro";
   const [obra, registro, anotacoes] = await Promise.all([obterObra(id), obterRegistro(id), obterAnotacoes(id)]);
   if (obra === "nao_encontrada") notFound();
   if (obra === "indisponivel") {
@@ -70,19 +72,21 @@ async function ConteudoObra({ params }: Pick<PageProps<"/obras/[id]">, "params">
     );
   }
 
-  return <CabecalhoObra obra={obra} registro={registro} anotacoes={anotacoes} />;
+  return <CabecalhoObra obra={obra} registro={registro} anotacoes={anotacoes} erroCapa={erroCapa} />;
 }
 
 function CabecalhoObra({
   obra,
   registro,
   anotacoes,
+  erroCapa,
 }: {
   obra: ObraDetalhe;
   registro: Registro | null | "indisponivel";
   anotacoes: Anotacoes | null;
+  /** O cadastro criou a obra, mas a capa escolhida não passou. */
+  erroCapa: boolean;
 }) {
-  const Icone = Icones[obra.tipo];
   const ano = formatarAno(obra.ano);
   const medidas = descreverMedidas(obra);
   const creditosPorPapel = agruparCreditos(obra);
@@ -91,12 +95,14 @@ function CabecalhoObra({
   return (
     <article className="flex flex-col gap-8">
       <header className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        {/* A capa (upload ou catálogo externo) chega na 1.9; até lá, o medalhão do acervo. */}
-        <div
-          className="flex aspect-[2/3] w-32 shrink-0 items-center justify-center self-center rounded-md border border-border bg-surface sm:w-40 sm:self-start"
-          aria-hidden
-        >
-          <Icone className="size-12 text-accent-text/70" strokeWidth={1} />
+        <div className="flex w-40 shrink-0 flex-col items-center gap-3 self-center sm:self-start">
+          <Capa imagem={obra.capa} tipo={obra.tipo} sizes="(min-width: 640px) 10rem, 8rem" prioridade className="w-32 sm:w-40" />
+          {erroCapa && obra.capa === null && (
+            <p role="alert" className="text-xs text-danger">
+              A obra foi cadastrada, mas a capa não. Tente enviar de novo.
+            </p>
+          )}
+          {obra.podeEditarCapa && <EditorCapa obraId={obra.id} temCapa={obra.capa !== null} />}
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">

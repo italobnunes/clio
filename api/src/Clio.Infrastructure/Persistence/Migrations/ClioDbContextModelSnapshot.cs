@@ -318,6 +318,10 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("usuario_id");
 
+                    b.Property<Guid?>("AvatarVersao")
+                        .HasColumnType("uuid")
+                        .HasColumnName("avatar_versao");
+
                     b.Property<DateTimeOffset>("CriadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criado_em");
@@ -562,6 +566,10 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.Property<int?>("Ano")
                         .HasColumnType("integer")
                         .HasColumnName("ano");
+
+                    b.Property<Guid?>("CapaVersao")
+                        .HasColumnType("uuid")
+                        .HasColumnName("capa_versao");
 
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone")

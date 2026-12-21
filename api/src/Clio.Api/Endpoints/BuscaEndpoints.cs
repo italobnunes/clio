@@ -3,6 +3,7 @@ using Clio.Domain.Acervos;
 using Clio.Domain.Obras;
 using Clio.Infrastructure.Busca;
 using Clio.Infrastructure.Catalogo;
+using Clio.Infrastructure.Imagens;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Clio.Api.Endpoints;
@@ -13,7 +14,7 @@ internal static class BuscaEndpoints
     public static RouteGroupBuilder MapBuscaEndpoints(this RouteGroupBuilder v1)
     {
         v1.MapGet("/busca", async Task<Results<Ok<BuscaResposta>, ValidationProblem, UnauthorizedHttpResult>> (
-            string? q, string? tipo, ClaimsPrincipal principal, ServicoBusca servico, CancellationToken ct) =>
+            string? q, string? tipo, ClaimsPrincipal principal, ServicoBusca servico, UrlsImagem urls, CancellationToken ct) =>
         {
             if (!Guid.TryParse(principal.FindFirstValue("sub"), out var usuarioId))
             {
@@ -38,7 +39,7 @@ internal static class BuscaEndpoints
             }
 
             var resultado = await servico.BuscarAsync(q ?? "", acervo, usuarioId, ct);
-            return TypedResults.Ok(BuscaResposta.De(resultado));
+            return TypedResults.Ok(BuscaResposta.De(resultado, urls));
         })
         .RequireAuthorization()
         .WithTags("Busca")
@@ -61,8 +62,8 @@ internal sealed record ExternoResposta(SituacaoExterna Situacao, IReadOnlyList<O
 
 internal sealed record BuscaResposta(string Termo, IReadOnlyList<ObraResumoResposta> Obras, ExternoResposta Externo)
 {
-    public static BuscaResposta De(ResultadoBusca r) => new(
+    public static BuscaResposta De(ResultadoBusca r, UrlsImagem urls) => new(
         r.Termo,
-        [.. r.Obras.Select(ObraResumoResposta.De)],
+        [.. r.Obras.Select(o => ObraResumoResposta.De(o, urls))],
         new ExternoResposta(r.SituacaoExterna, [.. r.ObrasExternas.Select(ObraExternaResposta.De)]));
 }

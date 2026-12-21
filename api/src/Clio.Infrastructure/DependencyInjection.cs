@@ -27,6 +27,7 @@ public static class DependencyInjection
 
         services.AddAutenticacao();
         services.AddEmail();
+        services.AddImagens();
         return services;
     }
 
@@ -102,6 +103,17 @@ public static class DependencyInjection
                 };
             });
         services.AddAuthorization();
+    }
+
+    private static void AddImagens(this IServiceCollection services)
+    {
+        services.AddOptions<Imagens.OpcoesArmazenamento>()
+            .BindConfiguration(Imagens.OpcoesArmazenamento.Secao)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddSingleton<Imagens.IArmazenamento, Imagens.ArmazenamentoS3>();
+        services.AddSingleton<Imagens.UrlsImagem>();
+        services.AddScoped<Imagens.ServicoImagens>();
     }
 
     private static void AddEmail(this IServiceCollection services)

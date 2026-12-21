@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Capa } from "@/components/capa";
 import { Icones } from "@/components/icones";
 import { descreverResumo, type Acervo, type Busca, type ObraResumo, type TipoObra } from "@/lib/obras";
 import { cn } from "@/lib/utils";
@@ -363,7 +364,11 @@ function PainelBusca({ fechar }: { fechar: () => void }) {
                     const detalhe = descreverResumo(obra);
                     return (
                       <li key={obra.id} {...propsOpcao(opcao)}>
-                        <Icone aria-hidden className="size-5 shrink-0 text-text-tertiary" strokeWidth={1.5} />
+                        {obra.capa ? (
+                          <Capa imagem={obra.capa} tipo={obra.tipo} sizes="2rem" className="w-8 rounded-sm" />
+                        ) : (
+                          <Icone aria-hidden className="size-5 shrink-0 text-text-tertiary" strokeWidth={1.5} />
+                        )}
                         <span className="flex min-w-0 flex-col">
                           <span className="truncate font-literaria text-lg leading-tight text-text">
                             {obra.titulo}

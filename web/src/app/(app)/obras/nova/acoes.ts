@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { apiDaRequisicao, type ProblemaDaApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import type { ObraResumo } from "@/lib/obras";
+import { definirCapa } from "../../_imagens/acoes";
 
 type Cadastro = components["schemas"]["CadastroObraRequisicao"];
 
@@ -41,7 +42,14 @@ export async function cadastrarObra(_anterior: EstadoCadastroObra, formulario: F
   }
 
   if (resposta.data) {
-    redirect(`/obras/${resposta.data.id}`);
+    const id = resposta.data.id;
+    const capaEnvioId = String(formulario.get("capaEnvioId") ?? "");
+    if (capaEnvioId) {
+      // A obra já existe: se a capa falhar, a página da obra avisa e oferece tentar de novo.
+      const capa = await definirCapa(id, capaEnvioId);
+      if (!capa.ok) redirect(`/obras/${id}?capa=erro`);
+    }
+    redirect(`/obras/${id}`);
   }
 
   const problema = (resposta.error ?? {}) as ProblemaObra;

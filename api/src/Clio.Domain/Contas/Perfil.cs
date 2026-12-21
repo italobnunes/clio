@@ -15,6 +15,9 @@ public sealed class Perfil
     public string NomeExibicao { get; private set; } = "";
     public string FusoHorario { get; private set; } = FusoPadrao;
 
+    /// <summary>Versão do avatar enviado (variantes em avatares/{usuário}/{versão}/); nula sem avatar.</summary>
+    public Guid? AvatarVersao { get; private set; }
+
     /// <summary>Quando o usuário declarou ter 16 anos ou mais (D10).</summary>
     public DateTimeOffset DeclarouMaioridadeEm { get; private set; }
 
@@ -37,6 +40,14 @@ public sealed class Perfil
             TermosAceitosEm = agora,
             CriadoEm = agora,
         };
+    }
+
+    /// <summary>Troca o avatar; devolve a versão anterior, para apagar as variantes antigas.</summary>
+    public Guid? DefinirAvatar(Guid? versao)
+    {
+        var anterior = AvatarVersao;
+        AvatarVersao = versao;
+        return anterior;
     }
 
     /// <summary>Remove espaços extras e limita o tamanho.</summary>

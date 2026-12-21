@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { Avatar } from "@/components/avatar";
 import { BotaoBusca, BuscaGlobal } from "@/components/busca-global";
 import { NavegacaoInferior, NavegacaoLateral } from "@/components/casca/navegacao";
 import { exigirUsuario } from "@/lib/sessao";
@@ -57,12 +58,7 @@ async function ContaNaLateral() {
       href="/perfil"
       className="flex items-center gap-3 rounded-md px-3 py-2 transition-colors hover:bg-surface-raised"
     >
-      <span
-        aria-hidden
-        className="flex size-9 shrink-0 items-center justify-center rounded-full border border-accent/50 font-display text-sm text-accent-text"
-      >
-        {usuario.nomeExibicao.slice(0, 1).toUpperCase()}
-      </span>
+      <Avatar nome={usuario.nomeExibicao} imagem={usuario.avatar} sizes="2.25rem" className="size-9 text-sm" />
       <span className="min-w-0">
         <span className="block truncate text-sm text-text">{usuario.nomeExibicao}</span>
         <span className="block truncate text-xs text-text-secondary">{usuario.email}</span>
