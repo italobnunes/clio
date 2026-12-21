@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { CLASSE_ENTRADA } from "@/components/formulario";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { SeletorEstrelas } from "@/components/estrelas";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import {
   ROTULO_STATUS,
   descreverCiclo,
   formatarMomento,
-  hojeIso,
   nomeCiclo,
   numero,
   verbosDo,
   type DataAproximada,
-  type PrecisaoData,
   type Registro,
   type ModoProgresso,
   type StatusRegistro,
@@ -23,6 +22,8 @@ import type { SituacaoPublicacao, TipoObra } from "@/lib/obras";
 import {
   adicionarABiblioteca,
   atualizarProgresso,
+  avaliar,
+  favoritar,
   consumirDeNovo,
   mudarStatus,
   removerDaBiblioteca,
@@ -31,7 +32,9 @@ import {
 import type { Anotacoes } from "@/lib/anotacoes";
 import { GraficoRitmo } from "./grafico-ritmo";
 import { MinhasAnotacoes } from "./minhas-anotacoes";
+import { PainelAbandonar, PainelConcluir, PainelConfirmacao } from "./paineis";
 import { PainelProgresso, type AcoesProgresso } from "./progresso";
+import { BotaoLucerna, RitualEncerramento, SeloAclamado } from "./ritual";
 
 type Painel =
   | { tipo: "concluir"; novo: boolean }
@@ -45,6 +48,7 @@ type Painel =
  */
 export function MeuRegistro({
   obraId,
+  titulo,
   tipo,
   temporadas,
   situacao,
@@ -52,6 +56,7 @@ export function MeuRegistro({
   anotacoes,
 }: {
   obraId: string;
+  titulo: string;
   tipo: TipoObra;
   temporadas: TemporadaSimples[];
   situacao: SituacaoPublicacao | null;
@@ -61,6 +66,16 @@ export function MeuRegistro({
   const verbos = verbosDo(tipo);
   const [registro, setRegistro] = useState(inicial);
   const [painel, setPainel] = useState<Painel | null>(null);
+  // Ritual de encerramento: abre logo depois de concluir (docs/04 §1.4).
+  const [ritual, setRitual] = useState<{ perguntarData: boolean } | null>(null);
+  // A resenha do ritual é uma anotação: a lista de anotações relê quando isto muda.
+  const [versaoAnotacoes, setVersaoAnotacoes] = useState(0);
+  // O diálogo abre sem DialogTrigger: ao fechar, o foco volta a quem o tinha (ou ao título, se sumiu).
+  const voltaFoco = useRef<HTMLElement | null>(null);
+  function abrirRitual(perguntarData: boolean) {
+    voltaFoco.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setRitual({ perguntarData });
+  }
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState("");
   const [pendente, iniciar] = useTransition();
@@ -81,7 +96,13 @@ export function MeuRegistro({
     }
   }, [painel]);
 
-  function executar(intencao: string, acao: (chave: string) => Promise<ResultadoBiblioteca>, sucesso: string) {
+  function executar(
+    intencao: string,
+    acao: (chave: string) => Promise<ResultadoBiblioteca>,
+    sucesso: string,
+    depois?: (r: Registro | null) => void,
+    moverFoco = true,
+  ) {
     const chave = chaves.current.get(intencao) ?? crypto.randomUUID();
     chaves.current.set(intencao, chave);
     setErro(null);
@@ -93,7 +114,8 @@ export function MeuRegistro({
         setRegistro(resultado.registro);
         setPainel(null);
         setAviso(sucesso);
-        tituloRef.current?.focus();
+        if (moverFoco) tituloRef.current?.focus(); // nota e lucerna: o foco fica onde está
+        depois?.(resultado.registro);
       } else {
         if (resultado.registro !== undefined) {
           setRegistro(resultado.registro);
@@ -106,12 +128,20 @@ export function MeuRegistro({
 
   const adicionar = (status: StatusRegistro, data: DataAproximada | null = null) =>
     executar(`adicionar:${status}:${JSON.stringify(data)}`, (chave) => adicionarABiblioteca(obraId, status, data, chave),
-      `Adicionada à biblioteca como ${ROTULO_STATUS[status].toLowerCase()}.`);
+      `Adicionada à biblioteca como ${ROTULO_STATUS[status].toLowerCase()}.`,
+      () => status === "concluido" && abrirRitual(false));
 
   const mudar = (r: Registro, para: StatusRegistro, data: DataAproximada | null = null, motivo: string | null = null) =>
     executar(`${r.id}:${r.atualizadoEm}:${para}:${JSON.stringify(data)}:${motivo}`,
       (chave) => mudarStatus(obraId, r.id, para, data, motivo, chave),
-      `Status alterado para ${ROTULO_STATUS[para].toLowerCase()}.`);
+      `Status alterado para ${ROTULO_STATUS[para].toLowerCase()}.`,
+      () => para === "concluido" && abrirRitual(data === null));
+
+  // Nota e lucerna fora do ritual: PUT, então sem chave de idempotência.
+  const avaliarAgora = (r: Registro, nota: number | null) =>
+    executar(`${r.id}:nota:${nota}`, () => avaliar(obraId, r.id, nota), nota === null ? "Nota tirada." : `Nota ${String(nota).replace(".", ",")} salva.`, undefined, false);
+  const favoritarAgora = (r: Registro, f: boolean) =>
+    executar(`${r.id}:favorito:${f}`, () => favoritar(obraId, r.id, f), f ? "Obra favoritada." : "Obra tirada das favoritas.", undefined, false);
 
   const deNovo = (r: Registro) =>
     executar(`${r.id}:${r.atualizadoEm}:de-novo`, (chave) => consumirDeNovo(obraId, r.id, null, chave),
@@ -178,12 +208,38 @@ export function MeuRegistro({
           onMudar={(para, data, motivo) => mudar(registro, para, data, motivo)}
           onDeNovo={() => deNovo(registro)}
           onRemover={() => remover(registro)}
+          onAvaliar={(nota) => avaliarAgora(registro, nota)}
+          onFavoritar={(f) => favoritarAgora(registro, f)}
+          onEncerramento={() => abrirRitual(true)}
         />
       )}
     </section>
     {registro && (
-      <MinhasAnotacoes obraId={obraId} registro={registro} verbos={verbos} temporadas={temporadas} inicial={anotacoes} />
+      <MinhasAnotacoes obraId={obraId} registro={registro} verbos={verbos} temporadas={temporadas} inicial={anotacoes} recarregar={versaoAnotacoes} />
     )}
+    <Dialog open={ritual !== null && registro !== null} onOpenChange={(aberto) => !aberto && setRitual(null)}>
+      <DialogContent
+        className="max-w-md"
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          const alvo = voltaFoco.current;
+          (alvo?.isConnected ? alvo : tituloRef.current)?.focus();
+        }}
+      >
+        {ritual && registro && (
+          <RitualEncerramento
+            obraId={obraId}
+            titulo={titulo}
+            registro={registro}
+            tipo={tipo}
+            perguntarData={ritual.perguntarData}
+            onRegistro={setRegistro}
+            onAnotou={() => setVersaoAnotacoes((v) => v + 1)}
+            onFechar={() => setRitual(null)}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
     </>
   );
 }
@@ -201,6 +257,9 @@ function ComRegistro({
   onMudar,
   onDeNovo,
   onRemover,
+  onAvaliar,
+  onFavoritar,
+  onEncerramento,
 }: {
   registro: Registro;
   tipo: TipoObra;
@@ -214,6 +273,9 @@ function ComRegistro({
   onMudar: (para: StatusRegistro, data?: DataAproximada | null, motivo?: string | null) => void;
   onDeNovo: () => void;
   onRemover: () => void;
+  onAvaliar: (nota: number | null) => void;
+  onFavoritar: (favorito: boolean) => void;
+  onEncerramento: () => void;
 }) {
   const atual = registro.ciclos[0];
   // Em séries e filmes o botão dourado é o do progresso ("Assisti…"); não disputa com as transições.
@@ -244,6 +306,7 @@ function ComRegistro({
     }
   });
   if (registro.podeConsumirDeNovo) botoes.push({ chave: "de_novo", rotulo: verbos.deNovo, acao: onDeNovo });
+  if (registro.status === "concluido") botoes.push({ chave: "encerramento", rotulo: "Encerramento…", acao: onEncerramento });
 
   return (
     <>
@@ -257,6 +320,21 @@ function ComRegistro({
             {descreverCiclo(atual)}
           </span>
         )}
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        {registro.status !== "desejado" ? (
+          <SeletorEstrelas
+            valor={registro.nota === null ? null : Number(registro.nota)}
+            onChange={onAvaliar}
+            rotulo="Sua nota"
+          />
+        ) : (
+          <span />
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {registro.aclamado && <SeloAclamado compacto />}
+          <BotaoLucerna favorito={registro.favorito} pendente={pendente} onTrocar={onFavoritar} compacto />
+        </div>
       </div>
       {registro.status === "abandonado" && atual?.motivoAbandono && (
         <p className="text-sm text-text-secondary">
@@ -330,6 +408,7 @@ function Historico({ registro, verbos }: { registro: Registro; verbos: Verbos })
             <span className="text-text-secondary">
               {c.status !== "concluido" && `${ROTULO_STATUS[c.status]} · `}
               {descreverCiclo(c)}
+              {c.ondeConsumiu.length > 0 && ` · ${c.ondeConsumiu.join(", ")}`}
             </span>
           </li>
         ))}
@@ -355,141 +434,3 @@ function Historico({ registro, verbos }: { registro: Registro; verbos: Verbos })
   );
 }
 
-// ---------- Painéis ----------
-
-function Acoes({ pendente, rotulo, onCancelar, destrutiva }: { pendente: boolean; rotulo: string; onCancelar: () => void; destrutiva?: boolean }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <Button type="submit" variant={destrutiva ? "destructive" : "default"} disabled={pendente}>
-        {pendente ? "Salvando…" : rotulo}
-      </Button>
-      <Button type="button" variant="ghost" disabled={pendente} onClick={onCancelar}>
-        Cancelar
-      </Button>
-    </div>
-  );
-}
-
-function Formulario({ children, onEnviar, onCancelar }: { children: ReactNode; onEnviar: () => void; onCancelar: () => void }) {
-  return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        onEnviar();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") onCancelar();
-      }}
-    >
-      {children}
-    </form>
-  );
-}
-
-const ROTULO_PRECISAO: Record<PrecisaoData, string> = { dia: "No dia", mes: "No mês", ano: "No ano" };
-
-/** Data de término com a precisão que a pessoa lembra (docs/04 §1.3). */
-function PainelConcluir({
-  titulo,
-  inicio,
-  pendente,
-  onConfirmar,
-  onCancelar,
-}: {
-  titulo: string;
-  inicio?: DataAproximada | null;
-  pendente: boolean;
-  onConfirmar: (data: DataAproximada) => void;
-  onCancelar: () => void;
-}) {
-  const hoje = hojeIso();
-  const [precisao, setPrecisao] = useState<PrecisaoData>("dia");
-  const [dia, setDia] = useState(hoje);
-  const [mes, setMes] = useState(hoje.slice(0, 7));
-  const [ano, setAno] = useState(hoje.slice(0, 4));
-  const id = useId();
-
-  const valor = precisao === "dia" ? dia : precisao === "mes" ? `${mes}-01` : `${ano}-01-01`;
-  const valido = /^\d{4}-\d{2}-\d{2}$/.test(valor) && valor >= "1900-01-01";
-
-  return (
-    <Formulario onEnviar={() => valido && onConfirmar({ valor, precisao })} onCancelar={onCancelar}>
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-sm font-medium text-text">{titulo}</legend>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Precisão da data">
-          {(Object.keys(ROTULO_PRECISAO) as PrecisaoData[]).map((p) => (
-            <label
-              key={p}
-              className="cursor-pointer rounded-full border border-border px-3 py-1 text-sm text-text-secondary has-checked:border-accent has-checked:text-accent-text has-focus-visible:ring-2 has-focus-visible:ring-accent/60"
-            >
-              <input
-                type="radio"
-                name={`${id}-precisao`}
-                value={p}
-                checked={precisao === p}
-                onChange={() => setPrecisao(p)}
-                className="sr-only"
-              />
-              {ROTULO_PRECISAO[p]}
-            </label>
-          ))}
-        </div>
-        <label htmlFor={`${id}-data`} className="sr-only">
-          {precisao === "dia" ? "Dia" : precisao === "mes" ? "Mês" : "Ano"}
-        </label>
-        {precisao === "dia" ? (
-          <input id={`${id}-data`} type="date" required autoFocus value={dia} max={hoje} min={inicio?.valor ?? "1900-01-01"}
-            onChange={(e) => setDia(e.target.value)} className={`${CLASSE_ENTRADA} w-fit`} />
-        ) : precisao === "mes" ? (
-          <input id={`${id}-data`} type="month" required value={mes} max={hoje.slice(0, 7)} min="1900-01"
-            onChange={(e) => setMes(e.target.value)} placeholder="AAAA-MM" className={`${CLASSE_ENTRADA} w-fit`} />
-        ) : (
-          <input id={`${id}-data`} type="number" required inputMode="numeric" value={ano} min={1900} max={Number(hoje.slice(0, 4))}
-            onChange={(e) => setAno(e.target.value)} className={`${CLASSE_ENTRADA} w-28`} />
-        )}
-      </fieldset>
-      <Acoes pendente={pendente} rotulo="Concluir" onCancelar={onCancelar} />
-    </Formulario>
-  );
-}
-
-function PainelAbandonar({ pendente, onConfirmar, onCancelar }: { pendente: boolean; onConfirmar: (motivo: string | null) => void; onCancelar: () => void }) {
-  const [motivo, setMotivo] = useState("");
-  const id = useId();
-  return (
-    <Formulario onEnviar={() => onConfirmar(motivo.trim() || null)} onCancelar={onCancelar}>
-      <label htmlFor={id} className="text-sm font-medium text-text">
-        Por que parou? <span className="font-normal text-text-secondary">(opcional)</span>
-      </label>
-      <textarea id={id} autoFocus value={motivo} maxLength={500} rows={3} onChange={(e) => setMotivo(e.target.value)}
-        className={CLASSE_ENTRADA} />
-      <p className="text-xs text-text-secondary">O progresso fica guardado. Dá para retomar depois.</p>
-      <Acoes pendente={pendente} rotulo="Abandonar" onCancelar={onCancelar} />
-    </Formulario>
-  );
-}
-
-function PainelConfirmacao({ texto, rotulo, pendente, onConfirmar, onCancelar }: { texto: string; rotulo: string; pendente: boolean; onConfirmar: () => void; onCancelar: () => void }) {
-  return (
-    <Formulario onEnviar={onConfirmar} onCancelar={onCancelar}>
-      <p className="text-sm text-text">{texto}</p>
-      <ConfirmacaoComFoco>
-        <Acoes pendente={pendente} rotulo={rotulo} onCancelar={onCancelar} destrutiva />
-      </ConfirmacaoComFoco>
-    </Formulario>
-  );
-}
-
-/** Põe o foco no "Cancelar" ao abrir uma confirmação destrutiva: Enter por engano não apaga. */
-function ConfirmacaoComFoco({ children }: { children: ReactNode }) {
-  return (
-    <div
-      ref={(el) => {
-        el?.querySelector<HTMLButtonElement>("button[type=button]")?.focus();
-      }}
-    >
-      {children}
-    </div>
-  );
-}

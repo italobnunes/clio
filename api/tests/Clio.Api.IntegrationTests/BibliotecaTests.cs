@@ -137,7 +137,7 @@ public sealed class BibliotecaTests(ClioApiFactory factory) : IClassFixture<Clio
     [Theory]
     [InlineData("?acervo=pergaminho")]
     [InlineData("?status=lendo")]
-    [InlineData("?ordem=nota")]
+    [InlineData("?ordem=autor")]
     [InlineData("?tamanho=500")]
     [InlineData("?pagina=0")]
     public async Task Filtros_invalidos_dao_400(string consulta)

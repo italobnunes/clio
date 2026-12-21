@@ -5,23 +5,34 @@ import { useRouter } from "next/navigation";
 import { useId, useTransition } from "react";
 import { Icones } from "@/components/icones";
 import { cn } from "@/lib/utils";
-import { hrefBiblioteca, type FiltrosBiblioteca, type Ordem } from "@/lib/biblioteca";
+import { NOTAS_MINIMAS, hrefBiblioteca, type FiltrosBiblioteca, type Ordem } from "@/lib/biblioteca";
 import type { Genero } from "@/lib/obras";
 
 const CLASSE_SELECT =
   "h-9 rounded-md border border-border bg-surface px-2 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
 
 /**
- * Filtros numa linha (docs/03 §2.1): gênero, período e ordem, mais a troca entre grade e
- * lista. Tudo vai para a URL. Nota e onde consumiu entram com o ritual de encerramento (1.8).
+ * Filtros numa linha (docs/03 §2.1): gênero, período, nota, onde consumiu, favoritas e ordem,
+ * mais a troca entre grade e lista. Tudo vai para a URL.
  */
-export function Filtros({ filtros, generos, anos }: { filtros: FiltrosBiblioteca; generos: Genero[]; anos: number[] }) {
+export function Filtros({
+  filtros,
+  generos,
+  anos,
+  consumos,
+}: {
+  filtros: FiltrosBiblioteca;
+  generos: Genero[];
+  anos: number[];
+  consumos: string[];
+}) {
   const router = useRouter();
   const id = useId();
   const [pendente, iniciar] = useTransition();
   const ir = (mudancas: Partial<FiltrosBiblioteca>) =>
     iniciar(() => router.push(hrefBiblioteca(filtros, mudancas), { scroll: false }));
-  const algumFiltro = filtros.genero !== null || filtros.ano !== null;
+  const algumFiltro =
+    filtros.genero !== null || filtros.ano !== null || filtros.nota !== null || filtros.consumo !== null || filtros.favoritos;
 
   return (
     <div className="flex flex-wrap items-end gap-3" aria-busy={pendente || undefined}>
@@ -58,6 +69,48 @@ export function Filtros({ filtros, generos, anos }: { filtros: FiltrosBiblioteca
         </div>
       )}
       <div className="flex flex-col gap-1">
+        <label htmlFor={`${id}-nota`} className="text-xs text-text-secondary">Nota</label>
+        <select
+          id={`${id}-nota`}
+          value={filtros.nota ?? ""}
+          onChange={(e) => ir({ nota: e.target.value ? Number(e.target.value) : null })}
+          className={CLASSE_SELECT}
+        >
+          <option value="">Qualquer nota</option>
+          {NOTAS_MINIMAS.map((n) => (
+            <option key={n} value={n}>{n === 5 ? "5 estrelas (aclamadas)" : `${n} ou mais`}</option>
+          ))}
+        </select>
+      </div>
+      {(consumos.length > 0 || filtros.consumo) && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-consumo`} className="text-xs text-text-secondary">Onde</label>
+          <select
+            id={`${id}-consumo`}
+            value={filtros.consumo ?? ""}
+            onChange={(e) => ir({ consumo: e.target.value || null })}
+            className={CLASSE_SELECT}
+          >
+            <option value="">Qualquer lugar</option>
+            {[...new Set([...consumos, ...(filtros.consumo ? [filtros.consumo] : [])])].map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+      )}
+      <button
+        type="button"
+        aria-pressed={filtros.favoritos}
+        onClick={() => ir({ favoritos: !filtros.favoritos })}
+        className={cn(
+          "flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent/60",
+          filtros.favoritos ? "border-accent text-accent-text" : "border-border text-text-secondary hover:text-text",
+        )}
+      >
+        <Icones.favorito aria-hidden className="size-4" />
+        Favoritas
+      </button>
+      <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-ordem`} className="text-xs text-text-secondary">Ordem</label>
         <select
           id={`${id}-ordem`}
@@ -67,12 +120,13 @@ export function Filtros({ filtros, generos, anos }: { filtros: FiltrosBiblioteca
         >
           <option value="recentes">Mais recentes</option>
           <option value="titulo">Título (A–Z)</option>
+          <option value="nota">Maior nota</option>
         </select>
       </div>
       {algumFiltro && (
         <button
           type="button"
-          onClick={() => ir({ genero: null, ano: null })}
+          onClick={() => ir({ genero: null, ano: null, nota: null, consumo: null, favoritos: false })}
           className="h-9 rounded-md px-2 text-sm text-accent-text underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/60"
         >
           Limpar filtros

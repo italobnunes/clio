@@ -53,6 +53,21 @@ Ao marcar como Concluído, abre-se uma sequência que pode ser pulada:
 4. **Onde consumiu** (tags de streaming/formato, ★ novo)
 5. Se a conclusão desbloquear uma Coroa → animação do louro
 
+*Implementado na 1.8:*
+- **Quando abre:** logo depois de concluir, de qualquer lugar: "Concluir…", "Concluir hoje", "Assisti", "Já li" e o progresso rápido da biblioteca, onde o próprio diálogo vira o ritual. Em concluído, "Encerramento…" reabre o ritual para revisar.
+- **Passos:**
+  1. Nota e lucerna.
+  2. Resenha: é a anotação final do ciclo (1.7). O passo sai se o ciclo já tem uma.
+  3. Data de término: só aparece se a conclusão usou "hoje" sem perguntar. Corrigir a data não pode ir antes do início nem do fim do ciclo anterior.
+  4. Onde consumiu.
+  5. Um resumo.
+- **Pular:** cada passo tem "Pular", e fechar o diálogo pula o resto. A conclusão já está gravada antes do ritual começar.
+- **Onde consumiu:**
+  - Até 5 tags por ciclo, com até 30 caracteres cada.
+  - As tags padrão de cada acervo ficam no código. Livro: físico, e-book, audiolivro, biblioteca, emprestado. Filme e série: streamings, TV aberta, Blu-ray ou DVD, e cinema só para filme.
+  - As tags da pessoa são as que ela já usou naquele acervo, das mais usadas para as menos.
+  - Nomes iguais depois de normalizados (caixa, acento, pontuação) são a mesma tag, e fica a grafia que já existia.
+
 ## 2. Progresso por acervo
 
 | Acervo | Unidade | Detalhes |
@@ -110,6 +125,8 @@ Visibilidade da anotação: privada (padrão) ou pública. Publicar uma anotaç�
 - Estrelas de 0,5 a 5 (passos de 0,5). A nota é **opcional** (pode não existir).
 - Nota 5 = selo **"Aclamado pelo Clarim de Clio"**. **Corrige E10:** o selo é **pessoal**, aparece no meu registro, no meu perfil público e nas minhas resenhas, nunca como selo da obra no catálogo. A reação do fórum "aclamar" passa a se chamar **"apreciar"** (✅ D7).
 - Nota da comunidade: média agregada e anônima dos registros com nota [D8]. Só aparece com 5 avaliações ou mais.
+
+*Implementado na 1.8:* a nota vale depois de começar (não em "desejado") e pode ser tirada. O selo Aclamado é a nota 5 no momento, e some se a nota mudar. Favoritar com a lucerna vale em qualquer status. Na biblioteca, os filtros são nota mínima ("5 estrelas" lista as aclamadas), onde consumiu (em qualquer ciclo) e favoritas, e há a ordem "Maior nota".
 
 ## 6. Cadastro de obras
 1. **Busca em catálogo externo** preenche os metadados (filmes/séries e livros) [D12]. Os IDs externos (ISBN, IDs de catálogo) são guardados.

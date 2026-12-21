@@ -17,6 +17,7 @@ internal static class BibliotecaEndpoints
     {
         v1.MapGet("/biblioteca", async Task<Results<Ok<BibliotecaResposta>, ValidationProblem, UnauthorizedHttpResult>> (
             string? acervo, string? status, string? genero, int? ano, string? ordem, int? pagina, int? tamanho,
+            decimal? nota, string? consumo, bool? favoritos,
             ClaimsPrincipal principal, ServicoBiblioteca servico, CancellationToken ct) =>
         {
             if (!Guid.TryParse(principal.FindFirstValue("sub"), out var usuarioId))
@@ -27,10 +28,15 @@ internal static class BibliotecaEndpoints
             var erros = new Dictionary<string, string[]>();
             var tipo = Ler<TipoObra>(acervo, "acervo", "Acervo desconhecido.", erros);
             var aba = Ler<StatusRegistro>(status, "status", "Status desconhecido.", erros) ?? StatusRegistro.EmCurso;
-            var ordenacao = Ler<OrdemBiblioteca>(ordem, "ordem", "Use recentes ou titulo.", erros) ?? OrdemBiblioteca.Recentes;
+            var ordenacao = Ler<OrdemBiblioteca>(ordem, "ordem", "Use recentes, titulo ou nota.", erros) ?? OrdemBiblioteca.Recentes;
             if (pagina is < 1)
             {
                 erros["pagina"] = ["A página começa em 1."];
+            }
+
+            if (nota is { } n && (n < Registro.NotaMinima || n > Registro.NotaMaxima))
+            {
+                erros["nota"] = ["A nota mínima vai de 0,5 a 5."];
             }
 
             if (tamanho is < 1 or > FiltroBiblioteca.TamanhoMaximo)
@@ -43,7 +49,8 @@ internal static class BibliotecaEndpoints
                 return TypedResults.ValidationProblem(erros, title: "Confira os filtros.");
             }
 
-            var filtro = new FiltroBiblioteca(tipo, aba, genero, ano, ordenacao, pagina ?? 1, tamanho ?? TamanhoPadrao);
+            var filtro = new FiltroBiblioteca(
+                tipo, aba, genero, ano, ordenacao, pagina ?? 1, tamanho ?? TamanhoPadrao, nota, consumo, favoritos ?? false);
             return TypedResults.Ok(BibliotecaResposta.De(await servico.ListarAsync(usuarioId, filtro, ct), filtro.Pagina));
         })
         .RequireAuthorization()
@@ -51,7 +58,8 @@ internal static class BibliotecaEndpoints
         .WithName("ListarBiblioteca")
         .WithDescription(
             "acervo: livro, filme ou serie (vazio = todos). status: aba (padrão em_curso). genero: slug. " +
-            "ano: período (ano em que terminou; sem término, o de início; sem datas, o de entrada). ordem: recentes (padrão) ou titulo.")
+            "ano: período (ano em que terminou; sem término, o de início; sem datas, o de entrada). ordem: recentes (padrão), titulo ou nota. " +
+            "nota: nota mínima (5 = aclamados). consumo: uma tag de onde consumiu, em qualquer ciclo. favoritos: só os da lucerna.")
         .WithSummary("Itens da biblioteca de uma aba, com a contagem de todas as abas e os gêneros e anos que existem no acervo.");
 
         return v1;
@@ -97,6 +105,9 @@ internal sealed record ItemBibliotecaResposta(
     DataResposta? Inicio,
     DataResposta? Fim,
     DateTimeOffset AtualizadoEm,
+    decimal? Nota,
+    bool Favorito,
+    bool Aclamado,
     ProgressoResposta Progresso)
 {
     public static ItemBibliotecaResposta De(ItemBiblioteca item)
@@ -115,6 +126,9 @@ internal sealed record ItemBibliotecaResposta(
             DataResposta.De(ciclo.Inicio),
             DataResposta.De(ciclo.Fim),
             r.AtualizadoEm,
+            r.Nota,
+            r.Favorito,
+            r.Aclamado,
             ProgressoResposta.De(r, progresso));
     }
 }
@@ -127,7 +141,8 @@ internal sealed record BibliotecaResposta(
     bool TemMais,
     IReadOnlyList<ContagemStatusResposta> Contagem,
     IReadOnlyList<GeneroResposta> Generos,
-    IReadOnlyList<int> Anos)
+    IReadOnlyList<int> Anos,
+    IReadOnlyList<string> Consumos)
 {
     /// <summary>Ordem das abas de docs/03 §2.1; abas vazias vêm com zero.</summary>
     private static readonly StatusRegistro[] Abas =
@@ -139,5 +154,6 @@ internal sealed record BibliotecaResposta(
         p.TemMais,
         [.. Abas.Select(s => new ContagemStatusResposta(s, p.Contagem.GetValueOrDefault(s)))],
         [.. p.Generos.Select(g => new GeneroResposta(g.Slug, g.Nome))],
-        p.Anos);
+        p.Anos,
+        p.Consumos);
 }

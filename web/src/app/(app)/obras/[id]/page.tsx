@@ -147,6 +147,7 @@ function CabecalhoObra({
         </p>
       ) : (
         <MeuRegistro
+          titulo={obra.titulo}
           key={registro?.atualizadoEm ?? "sem-registro"}
           obraId={obra.id}
           tipo={obra.tipo}

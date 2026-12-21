@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { apiDaRequisicao, type ProblemaDaApi } from "@/lib/api/client";
 import type { Anotacao, Anotacoes, TipoAnotacao } from "@/lib/anotacoes";
 import type { DataAproximada, ModoProgresso, Registro, StatusRegistro } from "@/lib/biblioteca";
+import type { TipoObra } from "@/lib/obras";
 
 /**
  * Resultado das ações da biblioteca na página da obra. Em caso de conflito (o registro mudou
@@ -97,6 +98,46 @@ export async function removerDaBiblioteca(obraId: string, registroId: string, ch
   // 404: já não estava na biblioteca, que é o que se queria.
   if (resposta.response.ok || resposta.response.status === 404) return { ok: true, registro: null };
   return { ok: false, mensagem: "Não foi possível tirar a obra da biblioteca. Tente novamente." };
+}
+
+// ---------- Ritual de encerramento e avaliação (docs/04 §1.4 e §5) ----------
+// São PUT: repetir dá no mesmo, então dispensam a Idempotency-Key.
+
+export async function avaliar(obraId: string, registroId: string, nota: number | null): Promise<ResultadoBiblioteca> {
+  const api = await apiDaRequisicao();
+  const resposta = await api.PUT("/v1/registros/{id}/nota", { params: { path: { id: registroId } }, body: { nota } }).catch(() => null);
+  return tratar(resposta, obraId);
+}
+
+export async function favoritar(obraId: string, registroId: string, favorito: boolean): Promise<ResultadoBiblioteca> {
+  const api = await apiDaRequisicao();
+  const resposta = await api
+    .PUT("/v1/registros/{id}/favorito", { params: { path: { id: registroId } }, body: { favorito } })
+    .catch(() => null);
+  return tratar(resposta, obraId);
+}
+
+export async function definirOndeConsumiu(obraId: string, registroId: string, tags: string[]): Promise<ResultadoBiblioteca> {
+  const api = await apiDaRequisicao();
+  const resposta = await api
+    .PUT("/v1/registros/{id}/onde-consumiu", { params: { path: { id: registroId } }, body: { tags } })
+    .catch(() => null);
+  return tratar(resposta, obraId);
+}
+
+export async function corrigirTermino(obraId: string, registroId: string, data: DataAproximada): Promise<ResultadoBiblioteca> {
+  const api = await apiDaRequisicao();
+  const resposta = await api
+    .PUT("/v1/registros/{id}/termino", { params: { path: { id: registroId } }, body: { data } })
+    .catch(() => null);
+  return tratar(resposta, obraId);
+}
+
+/** Sugestões de onde consumiu: as padrão do acervo e as que a pessoa já usou nele. */
+export async function listarTagsConsumo(acervo: TipoObra): Promise<{ padrao: string[]; minhas: string[] } | null> {
+  const api = await apiDaRequisicao();
+  const resposta = await api.GET("/v1/tags-consumo", { params: { query: { acervo } } }).catch(() => null);
+  return resposta?.data ? { padrao: [...resposta.data.padrao], minhas: [...resposta.data.minhas] } : null;
 }
 
 async function tratar(resposta: Resposta, obraId: string): Promise<ResultadoBiblioteca> {

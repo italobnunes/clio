@@ -21,6 +21,10 @@ public sealed class Registro
 {
     public const int MotivoMaximo = 500;
 
+    /// <summary>Estrelas de 0,5 a 5, em passos de 0,5 (docs/04 §5).</summary>
+    public const decimal NotaMinima = 0.5m;
+    public const decimal NotaMaxima = 5m;
+
     /// <summary>Com que status uma obra pode entrar na biblioteca.</summary>
     public static readonly IReadOnlyList<StatusRegistro> StatusIniciais =
         [StatusRegistro.Desejado, StatusRegistro.EmCurso, StatusRegistro.Concluido];
@@ -51,6 +55,15 @@ public sealed class Registro
     public StatusRegistro Status { get; private set; }
     public DateTimeOffset CriadoEm { get; private set; }
     public DateTimeOffset AtualizadoEm { get; private set; }
+
+    /// <summary>Opinião atual sobre a obra; opcional (docs/04 §5). Nota por ciclo fica para depois [D6].</summary>
+    public decimal? Nota { get; private set; }
+
+    /// <summary>Favoritada com a lucerna (D7).</summary>
+    public bool Favorito { get; private set; }
+
+    /// <summary>Selo pessoal "Aclamado pelo Clarim de Clio": nota 5 (docs/04 §5, corrige E10).</summary>
+    public bool Aclamado => Nota == NotaMaxima;
 
     public IReadOnlyList<Ciclo> Ciclos => _ciclos;
     public IReadOnlyList<EventoStatus> Eventos => _eventos;
@@ -306,6 +319,96 @@ public sealed class Registro
         return null;
     }
 
+    /// <summary>Dá ou tira a nota. Uma obra só desejada ainda não tem o que avaliar.</summary>
+    public FalhaRegistro? Avaliar(decimal? nota, DateTimeOffset agora)
+    {
+        if (nota is { } n)
+        {
+            if (Status == StatusRegistro.Desejado)
+            {
+                return new FalhaRegistro.DadoInvalido("nota", "Avalie depois de começar.");
+            }
+
+            if (n < NotaMinima || n > NotaMaxima || n * 2 != decimal.Truncate(n * 2))
+            {
+                return new FalhaRegistro.DadoInvalido("nota", "A nota vai de 0,5 a 5, em meias estrelas.");
+            }
+        }
+
+        if (Nota != nota)
+        {
+            Nota = nota;
+            AtualizadoEm = agora;
+        }
+
+        return null;
+    }
+
+    public void Favoritar(bool favorito, DateTimeOffset agora)
+    {
+        if (Favorito != favorito)
+        {
+            Favorito = favorito;
+            AtualizadoEm = agora;
+        }
+    }
+
+    /// <summary>
+    /// Onde o ciclo atual foi lido ou assistido (docs/04 §1.4). Os nomes chegam já resolvidos contra
+    /// as tags padrão e as da pessoa; aqui se valida quantidade e tamanho.
+    /// </summary>
+    public FalhaRegistro? DefinirOndeConsumiu(IReadOnlyList<string> tags, DateTimeOffset agora)
+    {
+        if (Status == StatusRegistro.Desejado)
+        {
+            return new FalhaRegistro.DadoInvalido("tags", "Diga onde consumiu depois de começar.");
+        }
+
+        if (OndeConsumiu.Normalizar(tags) is not { } limpas)
+        {
+            return new FalhaRegistro.DadoInvalido(
+                "tags", $"Use até {OndeConsumiu.MaximoPorCiclo} lugares, cada um com até {OndeConsumiu.NomeMaximo} caracteres.");
+        }
+
+        if (!CicloAtual.OndeConsumiu.SequenceEqual(limpas))
+        {
+            CicloAtual.DefinirOndeConsumiu(limpas);
+            AtualizadoEm = agora;
+        }
+
+        return null;
+    }
+
+    /// <summary>Confirma ou corrige quando o ciclo atual, já concluído, terminou (passo 3 do ritual).</summary>
+    public FalhaRegistro? CorrigirTermino(DataAproximada data, DateOnly hoje, DateTimeOffset agora)
+    {
+        if (Status != StatusRegistro.Concluido)
+        {
+            return new FalhaRegistro.DadoInvalido("data", "Só dá para corrigir o término de um ciclo concluído.");
+        }
+
+        if (ValidarData(data, hoje) is { } falha)
+        {
+            return falha;
+        }
+
+        var ciclo = CicloAtual;
+        if (ciclo.Inicio is { } inicio && data.CompararCom(inicio) < 0)
+        {
+            return new FalhaRegistro.DadoInvalido("data", "O término não pode vir antes do início.");
+        }
+
+        var anterior = _ciclos.Where(c => c.Numero < ciclo.Numero).MaxBy(c => c.Numero);
+        if (anterior?.Fim is { } fimAnterior && data.CompararCom(fimAnterior) < 0)
+        {
+            return new FalhaRegistro.DadoInvalido("data", "O término não pode vir antes do fim do ciclo anterior.");
+        }
+
+        ciclo.CorrigirFim(data);
+        AtualizadoEm = agora;
+        return null;
+    }
+
     private void Mudar(Ciclo ciclo, StatusRegistro para, DateTimeOffset agora)
     {
         _eventos.Add(EventoStatus.Novo(Id, ciclo.Id, Status, para, agora));
@@ -380,6 +483,9 @@ public sealed class Ciclo
     /// </summary>
     public DateOnly? EmDiaDesde { get; private set; }
 
+    /// <summary>Onde foi lido ou assistido (tags padrão do acervo ou da pessoa), na ordem escolhida.</summary>
+    public List<string> OndeConsumiu { get; private set; } = [];
+
     public DataAproximada? Inicio =>
         InicioData is { } d && InicioPrecisao is { } p ? new DataAproximada(d, p) : null;
 
@@ -419,6 +525,20 @@ public sealed class Ciclo
             ProgressoAtual = obra.TotalEpisodios;
         }
     }
+
+    /// <summary>Corrige o término; se o ciclo ficou em dia ao concluir, a data do "em dia" acompanha.</summary>
+    internal void CorrigirFim(DataAproximada data)
+    {
+        if (EmDiaDesde is not null && EmDiaDesde == FimData)
+        {
+            EmDiaDesde = data.Data;
+        }
+
+        FimData = data.Data;
+        FimPrecisao = data.Precisao;
+    }
+
+    internal void DefinirOndeConsumiu(List<string> tags) => OndeConsumiu = tags;
 
     internal void Abandonar(string? motivo) => MotivoAbandono = motivo;
 

@@ -11,6 +11,9 @@ public enum OrdemBiblioteca
     /// <summary>O que mexeu por último primeiro (concluídos: o que terminou por último).</summary>
     Recentes = 1,
     Titulo = 2,
+
+    /// <summary>Da maior nota para a menor; sem nota por último.</summary>
+    Nota = 3,
 }
 
 /// <summary>Filtros da Biblioteca de Alexandria (docs/03 §2.1). Nulo é "todos".</summary>
@@ -21,7 +24,10 @@ public sealed record FiltroBiblioteca(
     int? Ano,
     OrdemBiblioteca Ordem,
     int Pagina,
-    int Tamanho)
+    int Tamanho,
+    decimal? NotaMinima = null,
+    string? Consumo = null,
+    bool Favoritos = false)
 {
     public const int TamanhoMaximo = 100;
 }
@@ -34,7 +40,8 @@ public sealed record PaginaBiblioteca(
     bool TemMais,
     IReadOnlyDictionary<StatusRegistro, int> Contagem,
     IReadOnlyList<Genero> Generos,
-    IReadOnlyList<int> Anos);
+    IReadOnlyList<int> Anos,
+    IReadOnlyList<string> Consumos);
 
 /// <summary>
 /// Leitura da biblioteca de uma pessoa: lista por acervo e status, com contagem por aba e as
@@ -71,6 +78,13 @@ public sealed class ServicoBiblioteca(ClioDbContext db)
             .Distinct()
             .OrderByDescending(a => a)
             .ToListAsync(ct);
+        // Onde consumiu: as tags de qualquer ciclo, para achar também a primeira leitura.
+        var consumos = await doAcervo
+            .SelectMany(l => l.R.Ciclos)
+            .SelectMany(c => c.OndeConsumiu)
+            .Distinct()
+            .OrderBy(t => t)
+            .ToListAsync(ct);
 
         var filtradas = doAcervo;
         if (!string.IsNullOrWhiteSpace(filtro.Genero))
@@ -86,21 +100,40 @@ public sealed class ServicoBiblioteca(ClioDbContext db)
                 : l.R.CriadoEm.Year == ano);
         }
 
+        if (filtro.NotaMinima is { } minima)
+        {
+            filtradas = filtradas.Where(l => l.R.Nota >= minima);
+        }
+
+        if (!string.IsNullOrWhiteSpace(filtro.Consumo))
+        {
+            filtradas = filtradas.Where(l => l.R.Ciclos.Any(c => c.OndeConsumiu.Contains(filtro.Consumo)));
+        }
+
+        if (filtro.Favoritos)
+        {
+            filtradas = filtradas.Where(l => l.R.Favorito);
+        }
+
         var contagem = await filtradas
             .GroupBy(l => l.R.Status)
             .Select(g => new { Status = g.Key, Total = g.Count() })
             .ToDictionaryAsync(g => g.Status, g => g.Total, ct);
 
         var daAba = filtradas.Where(l => l.R.Status == filtro.Status);
-        var ordenadas = filtro.Ordem == OrdemBiblioteca.Titulo
-            ? daAba.OrderBy(l => l.O.TituloNormalizado).ThenBy(l => l.R.Id)
-            : filtro.Status switch
+        var ordenadas = filtro.Ordem switch
+        {
+            OrdemBiblioteca.Titulo => daAba.OrderBy(l => l.O.TituloNormalizado).ThenBy(l => l.R.Id),
+            OrdemBiblioteca.Nota => daAba.OrderByDescending(l => l.R.Nota.HasValue).ThenByDescending(l => l.R.Nota)
+                .ThenBy(l => l.O.TituloNormalizado).ThenBy(l => l.R.Id),
+            _ => filtro.Status switch
             {
                 StatusRegistro.Concluido => daAba.OrderByDescending(l => l.C.FimData.HasValue)
                     .ThenByDescending(l => l.C.FimData).ThenByDescending(l => l.R.AtualizadoEm).ThenBy(l => l.R.Id),
                 StatusRegistro.Desejado => daAba.OrderByDescending(l => l.R.CriadoEm).ThenBy(l => l.R.Id),
                 _ => daAba.OrderByDescending(l => l.R.AtualizadoEm).ThenBy(l => l.R.Id),
-            };
+            },
+        };
 
         var pagina = Math.Max(1, filtro.Pagina);
         var tamanho = Math.Clamp(filtro.Tamanho, 1, FiltroBiblioteca.TamanhoMaximo);
@@ -115,7 +148,7 @@ public sealed class ServicoBiblioteca(ClioDbContext db)
             ids.RemoveAt(ids.Count - 1);
         }
 
-        return new PaginaBiblioteca(await CarregarAsync(ids, ct), temMais, contagem, generos, anos);
+        return new PaginaBiblioteca(await CarregarAsync(ids, ct), temMais, contagem, generos, anos, consumos);
     }
 
     /// <summary>Registros com o ciclo atual (sem histórico) e as obras com o necessário para o cartão.</summary>

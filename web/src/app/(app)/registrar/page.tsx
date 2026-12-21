@@ -32,7 +32,7 @@ export default function PaginaRegistrar() {
 }
 
 async function EmCurso() {
-  const pagina = await listarBiblioteca({ acervo: null, genero: null, ano: null, ordem: "recentes", pagina: 1 }, "em_curso", 20);
+  const pagina = await listarBiblioteca({ acervo: null, genero: null, ano: null, nota: null, consumo: null, favoritos: false, ordem: "recentes", pagina: 1 }, "em_curso", 20);
   if (pagina === null) {
     return (
       <EstadoVazio icone="erro" titulo="O acervo está fora do ar">

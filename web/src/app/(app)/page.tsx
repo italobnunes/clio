@@ -61,11 +61,11 @@ async function Conteudo({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
   }
 
   const total = ABAS.reduce((soma, s) => soma + contagemDe(pagina!, s), 0);
-  const semFiltro = filtros.genero === null && filtros.ano === null;
+  const semFiltro = filtros.genero === null && filtros.ano === null && filtros.nota === null && filtros.consumo === null && !filtros.favoritos;
   if (total === 0 && semFiltro && filtros.acervo === null) return <BibliotecaVazia />;
 
   // A faixa "Continue de onde parou" aparece fora da aba Em curso, que já é ela.
-  const emCurso = status === "em_curso" ? null : await listarBiblioteca({ ...filtros, genero: null, ano: null, ordem: "recentes", pagina: 1 }, "em_curso", 12);
+  const emCurso = status === "em_curso" ? null : await listarBiblioteca({ ...filtros, genero: null, ano: null, nota: null, consumo: null, favoritos: false, ordem: "recentes", pagina: 1 }, "em_curso", 12);
   const atual = { ...filtros, status };
 
   return (
@@ -73,7 +73,7 @@ async function Conteudo({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
       <SeletorAcervo acervos={acervos} filtros={atual} />
       {emCurso && emCurso.itens.length > 0 && <ContinueDeOndeParou pagina={emCurso} filtros={atual} />}
       <AbasStatus pagina={pagina} filtros={atual} />
-      <Filtros filtros={atual} generos={pagina.generos} anos={pagina.anos.map(Number)} />
+      <Filtros filtros={atual} generos={pagina.generos} anos={pagina.anos.map(Number)} consumos={[...pagina.consumos]} />
       <Itens pagina={pagina} filtros={atual} acervos={acervos} status={status} />
     </div>
   );

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Estrelas } from "@/components/estrelas";
 import { Icones } from "@/components/icones";
 import { cn } from "@/lib/utils";
 import { descreverProgresso, formatarData, fracao, type ItemBiblioteca } from "@/lib/biblioteca";
@@ -63,6 +64,24 @@ function Atalho({ item }: { item: ItemBiblioteca }) {
   return null;
 }
 
+/** Nota, selo Aclamado e lucerna: o que a pessoa marcou no ritual de encerramento. */
+function Marcas({ item }: { item: ItemBiblioteca }) {
+  const nota = item.nota === null ? null : Number(item.nota);
+  if (nota === null && !item.favorito) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-1.5 text-xs text-accent-text">
+      {nota !== null && <Estrelas nota={nota} tamanho="size-3" />}
+      {item.aclamado && <span className="sr-only">Aclamado</span>}
+      {item.favorito && (
+        <span className="inline-flex items-center gap-0.5">
+          <Icones.favorito aria-hidden className="size-3.5" />
+          <span className="sr-only">Favorita</span>
+        </span>
+      )}
+    </p>
+  );
+}
+
 function Credito({ item }: { item: ItemBiblioteca }) {
   const texto = [item.obra.creditoPrincipal, formatarAno(item.obra.ano)].filter(Boolean).join(" · ");
   return texto ? <p className="truncate text-xs text-text-tertiary">{texto}</p> : null;
@@ -86,6 +105,7 @@ export function CartaoObra({ item }: { item: ItemBiblioteca }) {
           </Link>
         </h3>
         <Credito item={item} />
+        <Marcas item={item} />
         <Situacao item={item} />
       </div>
       <div className="relative z-10 mt-auto empty:hidden">
@@ -110,6 +130,7 @@ export function LinhaObra({ item, className }: { item: ItemBiblioteca; className
           </Link>
         </h3>
         <Credito item={item} />
+        <Marcas item={item} />
         <Situacao item={item} />
       </div>
       <div className="relative z-10 shrink-0 empty:hidden">

@@ -1,3 +1,4 @@
+using Clio.Domain;
 using Clio.Domain.Acervos;
 using Clio.Domain.Biblioteca;
 using Clio.Domain.Contas;
@@ -79,6 +80,54 @@ public sealed class ServicoRegistros(ClioDbContext db, TimeProvider relogio)
     public Task<ResultadoRegistro> AtualizarProgressoAsync(
         Guid registroId, int valor, ModoProgresso? modo, int? totalPaginas, Guid usuarioId, CancellationToken ct) =>
         AlterarAsync(registroId, usuarioId, (r, obra, hoje, agora) => r.AtualizarProgresso(obra, valor, modo, totalPaginas, hoje, agora), ct);
+
+    public Task<ResultadoRegistro> AvaliarAsync(Guid registroId, decimal? nota, Guid usuarioId, CancellationToken ct) =>
+        AlterarAsync(registroId, usuarioId, (r, _, _, agora) => r.Avaliar(nota, agora), ct);
+
+    public Task<ResultadoRegistro> FavoritarAsync(Guid registroId, bool favorito, Guid usuarioId, CancellationToken ct) =>
+        AlterarAsync(registroId, usuarioId, (r, _, _, agora) =>
+        {
+            r.Favoritar(favorito, agora);
+            return null;
+        }, ct);
+
+    public Task<ResultadoRegistro> CorrigirTerminoAsync(Guid registroId, DataAproximada data, Guid usuarioId, CancellationToken ct) =>
+        AlterarAsync(registroId, usuarioId, (r, _, hoje, agora) => r.CorrigirTermino(data, hoje, agora), ct);
+
+    /// <summary>Onde o ciclo atual foi consumido; nomes que já existem (padrão ou da pessoa) ficam com a grafia de antes.</summary>
+    public async Task<ResultadoRegistro> DefinirOndeConsumiuAsync(
+        Guid registroId, IReadOnlyList<string?> tags, Guid usuarioId, CancellationToken ct)
+    {
+        var minhas = await TagsUsadasAsync(usuarioId, null, ct);
+        return await AlterarAsync(registroId, usuarioId, (r, obra, _, agora) =>
+            r.DefinirOndeConsumiu(OndeConsumiu.Resolver(tags, [.. OndeConsumiu.Padrao(obra.Tipo), .. minhas]), agora), ct);
+    }
+
+    /// <summary>Sugestões de "onde consumiu": as padrão do acervo e as que a pessoa já usou nele, das mais usadas.</summary>
+    public async Task<(IReadOnlyList<string> Padrao, IReadOnlyList<string> Minhas)> TagsAsync(
+        Guid usuarioId, TipoObra tipo, CancellationToken ct)
+    {
+        var padrao = OndeConsumiu.Padrao(tipo);
+        var chaves = padrao.Select(Texto.Normalizar).ToHashSet(StringComparer.Ordinal);
+        var minhas = (await TagsUsadasAsync(usuarioId, tipo, ct)).Where(t => !chaves.Contains(Texto.Normalizar(t))).ToList();
+        return (padrao, minhas);
+    }
+
+    /// <summary>Tags dos ciclos da pessoa (num acervo ou em todos), da mais usada para a menos.</summary>
+    private async Task<List<string>> TagsUsadasAsync(Guid usuarioId, TipoObra? tipo, CancellationToken ct)
+    {
+        var registros = db.Set<Registro>().Where(r => r.UsuarioId == usuarioId);
+        if (tipo is { } t)
+        {
+            registros = registros.Where(r => db.Obras.Any(o => o.Id == r.ObraId && o.Tipo == t));
+        }
+
+        var listas = await registros.SelectMany(r => r.Ciclos).Where(c => c.OndeConsumiu.Count > 0).Select(c => c.OndeConsumiu).ToListAsync(ct);
+        return [.. listas.SelectMany(l => l)
+            .GroupBy(Texto.Normalizar, StringComparer.Ordinal)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => g.First())];
+    }
 
     /// <summary>Tira a obra da biblioteca, com ciclos e histórico. Devolve falso se não havia registro.</summary>
     public async Task<bool> RemoverAsync(Guid registroId, Guid usuarioId, CancellationToken ct) =>

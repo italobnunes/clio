@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { criarAnotacao, editarAnotacao, listarAnotacoes, removerAnotacao, type ResultadoAnotacao } from "./acoes";
 
 type Edicao = { tipo: "nova"; anotacao: TipoAnotacao } | { tipo: "editar"; id: string } | { tipo: "remover"; id: string };
-type Corpo = { texto: string; spoiler: boolean; ancora: { modo: ModoProgresso; valor: number } | null };
+export type Corpo = { texto: string; spoiler: boolean; ancora: { modo: ModoProgresso; valor: number } | null };
 
 /**
  * Minhas anotações (docs/03 §2.5): linha do tempo das anotações "durante", ancoradas, e a
@@ -41,12 +41,15 @@ export function MinhasAnotacoes({
   verbos,
   temporadas,
   inicial,
+  recarregar = 0,
 }: {
   obraId: string;
   registro: Registro;
   verbos: Verbos;
   temporadas: TemporadaSimples[];
   inicial: Anotacoes | null;
+  /** Muda quando alguém de fora (o ritual) criou uma anotação. */
+  recarregar?: number;
 }) {
   const idTitulo = useId();
   const [anotacoes, setAnotacoes] = useState<Anotacao[]>(inicial?.anotacoes ?? []);
@@ -70,7 +73,7 @@ export function MinhasAnotacoes({
       const lista = await listarAnotacoes(obraId);
       if (lista) setAnotacoes(lista.anotacoes);
     });
-  }, [versao, obraId]);
+  }, [versao, recarregar, obraId]);
 
   const cicloAtual = Number(registro.ciclos[0]?.numero ?? 1);
   const temFinal = anotacoes.some((a) => a.tipo === "final" && Number(a.ciclo) === cicloAtual);
@@ -327,8 +330,9 @@ const CLASSE_LINK =
   "rounded text-text-secondary underline-offset-4 outline-none hover:text-text hover:underline focus-visible:ring-2 focus-visible:ring-accent/60 disabled:opacity-60";
 
 /** Editor com markdown básico (botões e Ctrl+B / Ctrl+I), contador, marca de spoiler e âncora. */
-function EditorAnotacao({
+export function EditorAnotacao({
   tipo,
+  rotuloCancelar = "Cancelar",
   inicial,
   ancoraPadrao,
   total,
@@ -339,6 +343,7 @@ function EditorAnotacao({
   onCancelar,
 }: {
   tipo: TipoAnotacao;
+  rotuloCancelar?: string;
   inicial?: Anotacao;
   ancoraPadrao: Ancora | null;
   total: number | null;
@@ -481,7 +486,7 @@ function EditorAnotacao({
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={pendente || !valido}>Salvar</Button>
-        <Button type="button" variant="ghost" disabled={pendente} onClick={onCancelar}>Cancelar</Button>
+        <Button type="button" variant="ghost" disabled={pendente} onClick={onCancelar}>{rotuloCancelar}</Button>
       </div>
     </form>
   );

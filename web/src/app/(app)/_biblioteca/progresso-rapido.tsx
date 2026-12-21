@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { ROTULO_STATUS, temporadasDe, type ItemBiblioteca, type Registro } from "@/lib/biblioteca";
 import { atualizarProgresso, mudarStatus, type ResultadoBiblioteca } from "../obras/[id]/acoes";
 import { PainelProgresso } from "../obras/[id]/progresso";
+import { RitualEncerramento } from "../obras/[id]/ritual";
 
 /**
  * Progresso rápido (docs/03 §2.1): o painel da página da obra num diálogo, para atualizar
@@ -21,9 +22,13 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState("");
   const [pendente, iniciar] = useTransition();
+  // Ao concluir, o diálogo vira o ritual de encerramento (docs/04 §1.4) em vez de fechar.
+  const [ritual, setRitual] = useState<Registro | null>(null);
   const chaves = useRef(new Map<string, string>());
   // Ao concluir, a obra sai da lista junto com o botão que abriu o diálogo.
   const saiuDaLista = useRef(false);
+  // Sem DialogTrigger, o Radix não sabe para onde devolver o foco: volta a este botão.
+  const botaoRef = useRef<HTMLButtonElement>(null);
   const obra = item.obra;
 
   function executar(intencao: string, acao: (chave: string) => Promise<ResultadoBiblioteca>, sucesso: string, fechar = false) {
@@ -38,25 +43,30 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
       if (registro) setEstado(registro);
       if (resultado.ok) {
         setAviso(sucesso);
-        if (fechar || registro?.status === "concluido") {
+        if (registro?.status === "concluido") {
           saiuDaLista.current = item.status !== "concluido";
+          setRitual(registro);
+        } else if (fechar) {
           setAberto(false);
         }
       } else {
         setErro(resultado.mensagem);
       }
-      router.refresh();
+      // Concluída, a obra sai desta lista e o diálogo junto: a lista só recarrega quando o ritual fechar.
+      if (registro?.status !== "concluido") router.refresh();
     });
   }
 
   return (
     <>
       <Button
+        ref={botaoRef}
         size="sm"
         variant="outline"
         onClick={() => {
           setEstado(item);
           setErro(null);
+          setRitual(null);
           setAberto(true);
         }}
         aria-label={`${rotulo} o progresso de ${obra.titulo}`}
@@ -66,7 +76,13 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
       <p role="status" className="sr-only">
         {aviso}
       </p>
-      <Dialog open={aberto} onOpenChange={setAberto}>
+      <Dialog
+        open={aberto}
+        onOpenChange={(abrir) => {
+          setAberto(abrir);
+          if (!abrir && ritual) router.refresh(); // nota, lucerna e onde consumiu aparecem na lista
+        }}
+      >
         <DialogContent
           className="max-w-md"
           onCloseAutoFocus={(e) => {
@@ -74,9 +90,27 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
               saiuDaLista.current = false;
               e.preventDefault();
               document.getElementById("conteudo")?.focus();
+            } else {
+              e.preventDefault();
+              botaoRef.current?.focus();
             }
           }}
         >
+          {ritual ? (
+            <RitualEncerramento
+              obraId={obra.id}
+              titulo={obra.titulo}
+              registro={ritual}
+              tipo={obra.tipo}
+              perguntarData
+              onRegistro={setRitual}
+              onFechar={() => {
+                setAberto(false);
+                router.refresh();
+              }}
+            />
+          ) : (
+          <>
           <DialogTitle>{obra.titulo}</DialogTitle>
           <DialogDescription>
             {[ROTULO_STATUS[estado.status], obra.creditoPrincipal].filter(Boolean).join(" · ")}
@@ -108,6 +142,8 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
           >
             Abrir a página da obra
           </Link>
+          </>
+          )}
         </DialogContent>
       </Dialog>
     </>

@@ -74,6 +74,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tags-consumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sugestões de onde consumiu: as tags padrão do acervo e as que a pessoa já usou nele. */
+        get: operations["ListarTagsConsumo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/biblioteca": {
         parameters: {
             query?: never;
@@ -83,7 +100,7 @@ export interface paths {
         };
         /**
          * Itens da biblioteca de uma aba, com a contagem de todas as abas e os gêneros e anos que existem no acervo.
-         * @description acervo: livro, filme ou serie (vazio = todos). status: aba (padrão em_curso). genero: slug. ano: período (ano em que terminou; sem término, o de início; sem datas, o de entrada). ordem: recentes (padrão) ou titulo.
+         * @description acervo: livro, filme ou serie (vazio = todos). status: aba (padrão em_curso). genero: slug. ano: período (ano em que terminou; sem término, o de início; sem datas, o de entrada). ordem: recentes (padrão), titulo ou nota. nota: nota mínima (5 = aclamados). consumo: uma tag de onde consumiu, em qualquer ciclo. favoritos: só os da lucerna.
          */
         get: operations["ListarBiblioteca"];
         put?: never;
@@ -460,6 +477,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/registros/{id}/nota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Dá a nota (0,5 a 5, em meias estrelas) ou a tira com null. Nota 5 é o selo pessoal Aclamado. */
+        put: operations["AvaliarRegistro"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registros/{id}/favorito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Favorita (lucerna) ou desfavorita a obra. */
+        put: operations["FavoritarRegistro"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registros/{id}/onde-consumiu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Troca as tags de onde o ciclo atual foi consumido (até 5). Nomes conhecidos ficam com a grafia que já existia. */
+        put: operations["DefinirOndeConsumiu"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registros/{id}/termino": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Confirma ou corrige a data de término do ciclo atual, já concluído. */
+        put: operations["CorrigirTermino"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/registros/{id}": {
         parameters: {
             query?: never;
@@ -548,6 +633,7 @@ export interface components {
             contagem: components["schemas"]["ContagemStatusResposta"][];
             generos: components["schemas"]["GeneroResposta"][];
             anos: (number | string)[];
+            consumos: string[];
         };
         BuscaResposta: {
             termo: string;
@@ -589,6 +675,7 @@ export interface components {
             inicio: null | components["schemas"]["DataResposta"];
             fim: null | components["schemas"]["DataResposta"];
             motivoAbandono: null | string;
+            ondeConsumiu: string[];
         };
         ContagemStatusResposta: {
             status: components["schemas"]["StatusRegistro"];
@@ -651,6 +738,9 @@ export interface components {
             situacao: components["schemas"]["SituacaoExterna"];
             obras: components["schemas"]["ObraExternaResposta"][];
         };
+        FavoritoRequisicao: {
+            favorito: boolean;
+        };
         /** @enum {unknown} */
         FonteExterna: "isbn" | "tmdb" | "google_books" | "open_library";
         GeneroResposta: {
@@ -688,12 +778,20 @@ export interface components {
             fim: null | components["schemas"]["DataResposta"];
             /** Format: date-time */
             atualizadoEm: string;
+            /** Format: double */
+            nota: null | number | string;
+            favorito: boolean;
+            aclamado: boolean;
             progresso: components["schemas"]["ProgressoResposta"];
         };
         /** @enum {unknown} */
         ModoProgresso: "paginas" | "percentual" | "minutos" | "episodios";
         /** @enum {unknown} */
         ModoSpoiler: "auto_concluidas" | "sempre_ocultar" | "nunca_ocultar";
+        NotaRequisicao: {
+            /** Format: double */
+            nota: null | number | string;
+        };
         NovaAnotacaoRequisicao: {
             tipo: components["schemas"]["TipoAnotacao"];
             texto: null | string;
@@ -766,6 +864,9 @@ export interface components {
             statusValidacao: components["schemas"]["StatusValidacao"];
             creditoPrincipal: null | string;
         };
+        OndeConsumiuRequisicao: {
+            tags: null | string[];
+        };
         /** @enum {unknown} */
         PapelCredito: "autor" | "tradutor" | "ilustrador" | "diretor" | "roteirista" | "criador" | "elenco";
         PontoRitmoResposta: {
@@ -835,6 +936,10 @@ export interface components {
             criadoEm: string;
             /** Format: date-time */
             atualizadoEm: string;
+            /** Format: double */
+            nota: null | number | string;
+            favorito: boolean;
+            aclamado: boolean;
             transicoesPermitidas: components["schemas"]["StatusRegistro"][];
             podeConsumirDeNovo: boolean;
             progresso: components["schemas"]["ProgressoResposta"];
@@ -860,6 +965,10 @@ export interface components {
         };
         /** @enum {unknown} */
         StatusValidacao: "validada" | "pendente" | "rejeitada";
+        TagsConsumoResposta: {
+            padrao: string[];
+            minhas: string[];
+        };
         /** @enum {unknown} */
         Tema: "escuro" | "claro" | "sistema";
         TemporadaCurtaResposta: {
@@ -885,6 +994,9 @@ export interface components {
             totalEpisodios: number | string;
             /** Format: int32 */
             duracaoMediaEpisodioMin: null | number | string;
+        };
+        TerminoRequisicao: {
+            data: null | components["schemas"]["DataRequisicao"];
         };
         /** @enum {unknown} */
         TipoAnotacao: "durante" | "final";
@@ -1020,6 +1132,37 @@ export interface operations {
             };
         };
     };
+    ListarTagsConsumo: {
+        parameters: {
+            query: {
+                acervo: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagsConsumoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
     ListarBiblioteca: {
         parameters: {
             query?: {
@@ -1030,6 +1173,9 @@ export interface operations {
                 ordem?: string;
                 pagina?: number | string;
                 tamanho?: number | string;
+                nota?: number | string;
+                consumo?: string;
+                favoritos?: boolean;
             };
             header?: never;
             path?: never;
@@ -1966,6 +2112,174 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
+            };
+        };
+    };
+    AvaliarRegistro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    FavoritarRegistro: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FavoritoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DefinirOndeConsumiu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OndeConsumiuRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CorrigirTermino: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

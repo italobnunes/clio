@@ -4,7 +4,7 @@ import type { FiltrosBiblioteca, PaginaBiblioteca, StatusRegistro } from "@/lib/
 
 /** Uma aba da biblioteca. Nulo se a API não respondeu. */
 export async function listarBiblioteca(
-  filtros: Pick<FiltrosBiblioteca, "acervo" | "genero" | "ano" | "ordem" | "pagina">,
+  filtros: Pick<FiltrosBiblioteca, "acervo" | "genero" | "ano" | "nota" | "consumo" | "favoritos" | "ordem" | "pagina">,
   status: StatusRegistro,
   tamanho?: number,
 ): Promise<PaginaBiblioteca | null> {
@@ -17,6 +17,9 @@ export async function listarBiblioteca(
           status,
           genero: filtros.genero ?? undefined,
           ano: filtros.ano ?? undefined,
+          nota: filtros.nota ?? undefined,
+          consumo: filtros.consumo ?? undefined,
+          favoritos: filtros.favoritos || undefined,
           ordem: filtros.ordem,
           pagina: filtros.pagina,
           tamanho,

@@ -36,6 +36,11 @@ internal sealed class RegistroConfiguracao : IEntityTypeConfiguration<Registro>
         builder.Ignore(r => r.CicloAtual);
         builder.Ignore(r => r.TransicoesPermitidas);
         builder.Ignore(r => r.PodeConsumirDeNovo);
+        builder.Ignore(r => r.Aclamado);
+
+        builder.Property(r => r.Nota).HasPrecision(2, 1);
+        // Filtro e ordem da biblioteca por nota e favoritos (1.8).
+        builder.HasIndex(r => new { r.UsuarioId, r.Nota });
     }
 }
 
@@ -56,6 +61,9 @@ internal sealed class CicloConfiguracao : IEntityTypeConfiguration<Ciclo>
 
         builder.Ignore(c => c.Inicio);
         builder.Ignore(c => c.Fim);
+
+        // Lista de nomes (text[]): as tags padrão ficam no código, as da pessoa são as que ela já usou.
+        builder.Property(c => c.OndeConsumiu).HasDefaultValueSql("'{}'::text[]");
     }
 }
 

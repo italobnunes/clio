@@ -225,7 +225,10 @@ export const ROTULO_ABA: Record<StatusRegistro, string> = {
 };
 
 export type Vista = "grade" | "lista";
-export type Ordem = "recentes" | "titulo";
+export type Ordem = "recentes" | "titulo" | "nota";
+
+/** Opções do filtro de nota: a nota mínima (5 = aclamados). */
+export const NOTAS_MINIMAS = [5, 4, 3, 2, 1] as const;
 
 /** Estado da biblioteca na URL: compartilhável, e o voltar do navegador desfaz um filtro. */
 export type FiltrosBiblioteca = {
@@ -233,6 +236,11 @@ export type FiltrosBiblioteca = {
   status: StatusRegistro | null;
   genero: string | null;
   ano: number | null;
+  /** Nota mínima (0,5 a 5). */
+  nota: number | null;
+  /** Uma tag de onde consumiu, em qualquer ciclo. */
+  consumo: string | null;
+  favoritos: boolean;
   ordem: Ordem;
   vista: Vista;
   pagina: number;
@@ -250,12 +258,17 @@ export function lerFiltros(busca: Busca, acervos: TipoObra[]): FiltrosBiblioteca
   const status = um(busca.status);
   const ano = Number(um(busca.ano));
   const pagina = Number(um(busca.pagina));
+  const nota = Number(um(busca.nota));
+  const ordem = um(busca.ordem);
   return {
     acervo: acervos.includes(acervo as TipoObra) ? (acervo as TipoObra) : null,
     status: ABAS.includes(status as StatusRegistro) ? (status as StatusRegistro) : null,
     genero: um(busca.genero),
     ano: Number.isInteger(ano) && ano !== 0 ? ano : null,
-    ordem: um(busca.ordem) === "titulo" ? "titulo" : "recentes",
+    nota: nota >= 0.5 && nota <= 5 && Number.isInteger(nota * 2) ? nota : null,
+    consumo: um(busca.consumo),
+    favoritos: um(busca.favoritos) === "1",
+    ordem: ordem === "titulo" || ordem === "nota" ? ordem : "recentes",
     vista: um(busca.vista) === "lista" ? "lista" : "grade",
     pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : 1,
   };
@@ -269,6 +282,9 @@ export function hrefBiblioteca(filtros: FiltrosBiblioteca, mudancas: Partial<Fil
   if (f.status) q.set("status", f.status);
   if (f.genero) q.set("genero", f.genero);
   if (f.ano !== null) q.set("ano", String(f.ano));
+  if (f.nota !== null) q.set("nota", String(f.nota));
+  if (f.consumo) q.set("consumo", f.consumo);
+  if (f.favoritos) q.set("favoritos", "1");
   if (f.ordem !== "recentes") q.set("ordem", f.ordem);
   if (f.vista !== "grade") q.set("vista", f.vista);
   if (f.pagina > 1) q.set("pagina", String(f.pagina));
