@@ -73,6 +73,7 @@ api/
 - **Enums** viajam como texto em snake_case (`em_andamento`, `livro`), os mesmos códigos dos docs.
 - **Paginação por cursor** em listas longas (fórum, catálogo, biblioteca, Pergaminho do Tempo).
 - **Idempotência:** endpoints de escrita que podem vir da fila offline (progresso, mudança de status, anotação) aceitam o cabeçalho `Idempotency-Key`. A mesma chave nunca gera uma escrita duplicada.
+  - **Como está implementado (1.4):** filtro de endpoint (`.ComIdempotencia()`) nas escritas de registro e no cadastro de obra. A chave vale por pessoa e por 24 horas (tabela `chaves_idempotencia`). A primeira requisição reserva a chave; a resposta (status, corpo, `Location`) é guardada e devolvida igual nas repetições, com o cabeçalho `Idempotent-Replayed: true`. Repetir a chave em outra requisição (método, caminho ou corpo diferentes) dá 422 `idempotency_key_reutilizada`; enquanto a primeira não termina, 409 `requisicao_em_andamento`. Erros 5xx liberam a chave para nova tentativa. No web, cada intenção do usuário gera uma chave, mantida nas novas tentativas até a API responder de forma definitiva.
 - **Rate limiting** com o middleware nativo, por usuário e por IP. Limites mais baixos para contas novas no fórum ([05](05-comunidade-e-moderacao.md)).
 - **Output caching** para respostas públicas (página de obra, lista pública, perfil público).
 - CORS restrito às origens do front.

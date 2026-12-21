@@ -4,6 +4,7 @@ import { Suspense, cache } from "react";
 import { EstadoVazio } from "@/components/estado-vazio";
 import { Icones } from "@/components/icones";
 import { apiDaRequisicao } from "@/lib/api/client";
+import type { Registro } from "@/lib/biblioteca";
 import {
   ROTULO_PAPEL,
   ROTULO_SITUACAO,
@@ -14,6 +15,7 @@ import {
   type ObraDetalhe,
   type PapelCredito,
 } from "@/lib/obras";
+import { MeuRegistro } from "./meu-registro";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -26,12 +28,20 @@ const obterObra = cache(async (id: string): Promise<ObraDetalhe | "nao_encontrad
   return resposta?.response.status === 404 ? "nao_encontrada" : "indisponivel";
 });
 
+/** O registro da pessoa para a obra; null se ela ainda não está na biblioteca. */
+async function obterRegistro(obraId: string): Promise<Registro | null | "indisponivel"> {
+  const api = await apiDaRequisicao();
+  const resposta = await api.GET("/v1/obras/{obraId}/registro", { params: { path: { obraId } } }).catch(() => null);
+  if (resposta?.data) return resposta.data;
+  return resposta?.response.status === 404 ? null : "indisponivel";
+}
+
 export async function generateMetadata({ params }: PageProps<"/obras/[id]">): Promise<Metadata> {
   const obra = await obterObra((await params).id);
   return { title: typeof obra === "string" ? "Obra" : obra.titulo };
 }
 
-/** Página da obra (docs/03 §2.5). Por ora o cabeçalho; "meu registro" e o resto chegam a partir da 1.6. */
+/** Página da obra (docs/03 §2.5): cabeçalho e "na minha biblioteca". Progresso, nota e anotações chegam nas próximas entregas. */
 export default function PaginaObra({ params }: PageProps<"/obras/[id]">) {
   return (
     <Suspense fallback={<EsqueletoCabecalho />}>
@@ -41,7 +51,8 @@ export default function PaginaObra({ params }: PageProps<"/obras/[id]">) {
 }
 
 async function ConteudoObra({ params }: Pick<PageProps<"/obras/[id]">, "params">) {
-  const obra = await obterObra((await params).id);
+  const { id } = await params;
+  const [obra, registro] = await Promise.all([obterObra(id), obterRegistro(id)]);
   if (obra === "nao_encontrada") notFound();
   if (obra === "indisponivel") {
     return (
@@ -51,10 +62,10 @@ async function ConteudoObra({ params }: Pick<PageProps<"/obras/[id]">, "params">
     );
   }
 
-  return <CabecalhoObra obra={obra} />;
+  return <CabecalhoObra obra={obra} registro={registro} />;
 }
 
-function CabecalhoObra({ obra }: { obra: ObraDetalhe }) {
+function CabecalhoObra({ obra, registro }: { obra: ObraDetalhe; registro: Registro | null | "indisponivel" }) {
   const Icone = Icones[obra.tipo];
   const ano = formatarAno(obra.ano);
   const medidas = descreverMedidas(obra);
@@ -113,6 +124,14 @@ function CabecalhoObra({ obra }: { obra: ObraDetalhe }) {
           )}
         </div>
       </header>
+
+      {registro === "indisponivel" ? (
+        <p role="status" className="max-w-prose rounded-md border border-border px-4 py-3 text-sm text-text-secondary">
+          Não foi possível carregar o seu registro desta obra agora. Recarregue a página em instantes.
+        </p>
+      ) : (
+        <MeuRegistro key={registro?.atualizadoEm ?? "sem-registro"} obraId={obra.id} tipo={obra.tipo} inicial={registro} />
+      )}
 
       {obra.sinopse && (
         <section aria-labelledby="titulo-sinopse" className="flex max-w-prose flex-col gap-2">

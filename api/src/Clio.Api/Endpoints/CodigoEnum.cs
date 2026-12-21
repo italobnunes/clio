@@ -23,4 +23,8 @@ internal static class CodigoEnum
         valor = default;
         return false;
     }
+
+    public static string Escrever<T>(T valor)
+        where T : struct, Enum =>
+        JsonNamingPolicy.SnakeCaseLower.ConvertName(valor.ToString());
 }

@@ -25,6 +25,144 @@ namespace Clio.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Clio.Domain.Biblioteca.Ciclo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("FimData")
+                        .HasColumnType("date")
+                        .HasColumnName("fim_data");
+
+                    b.Property<string>("FimPrecisao")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("fim_precisao");
+
+                    b.Property<DateOnly?>("InicioData")
+                        .HasColumnType("date")
+                        .HasColumnName("inicio_data");
+
+                    b.Property<string>("InicioPrecisao")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("inicio_precisao");
+
+                    b.Property<string>("MotivoAbandono")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("motivo_abandono");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("integer")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("origem");
+
+                    b.Property<Guid>("RegistroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registro_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ciclos");
+
+                    b.HasIndex("RegistroId", "Numero")
+                        .IsUnique()
+                        .HasDatabaseName("ix_ciclos_registro_id_numero");
+
+                    b.ToTable("ciclos", (string)null);
+                });
+
+            modelBuilder.Entity("Clio.Domain.Biblioteca.EventoStatus", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CicloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ciclo_id");
+
+                    b.Property<string>("De")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("de");
+
+                    b.Property<DateTimeOffset>("Em")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("em");
+
+                    b.Property<string>("Para")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("para");
+
+                    b.Property<Guid>("RegistroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registro_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_eventos_status");
+
+                    b.HasIndex("CicloId")
+                        .HasDatabaseName("ix_eventos_status_ciclo_id");
+
+                    b.HasIndex("RegistroId", "Em")
+                        .HasDatabaseName("ix_eventos_status_registro_id_em");
+
+                    b.ToTable("eventos_status", (string)null);
+                });
+
+            modelBuilder.Entity("Clio.Domain.Biblioteca.Registro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<Guid>("ObraId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("obra_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_registros");
+
+                    b.HasIndex("ObraId")
+                        .HasDatabaseName("ix_registros_obra_id");
+
+                    b.HasIndex("UsuarioId", "ObraId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_registros_usuario_id_obra_id");
+
+                    b.HasIndex("UsuarioId", "Status")
+                        .HasDatabaseName("ix_registros_usuario_id_status");
+
+                    b.ToTable("registros", (string)null);
+                });
+
             modelBuilder.Entity("Clio.Domain.Contas.Perfil", b =>
                 {
                     b.Property<Guid>("UsuarioId")
@@ -444,6 +582,54 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.ToTable("sessoes_refresh", (string)null);
                 });
 
+            modelBuilder.Entity("Clio.Infrastructure.Idempotencia.ChaveIdempotencia", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<string>("Chave")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("chave");
+
+                    b.Property<string>("ContentType")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("Corpo")
+                        .HasColumnType("text")
+                        .HasColumnName("corpo");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<string>("Impressao")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("impressao");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("location");
+
+                    b.Property<int?>("StatusCode")
+                        .HasColumnType("integer")
+                        .HasColumnName("status_code");
+
+                    b.HasKey("UsuarioId", "Chave")
+                        .HasName("pk_chaves_idempotencia");
+
+                    b.HasIndex("CriadaEm")
+                        .HasDatabaseName("ix_chaves_idempotencia_criada_em");
+
+                    b.ToTable("chaves_idempotencia", (string)null);
+                });
+
             modelBuilder.Entity("Clio.Infrastructure.Identity.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -710,6 +896,50 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.ToTable("obra_generos", (string)null);
                 });
 
+            modelBuilder.Entity("Clio.Domain.Biblioteca.Ciclo", b =>
+                {
+                    b.HasOne("Clio.Domain.Biblioteca.Registro", null)
+                        .WithMany("Ciclos")
+                        .HasForeignKey("RegistroId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ciclos_registro_registro_id");
+                });
+
+            modelBuilder.Entity("Clio.Domain.Biblioteca.EventoStatus", b =>
+                {
+                    b.HasOne("Clio.Domain.Biblioteca.Ciclo", null)
+                        .WithMany()
+                        .HasForeignKey("CicloId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_eventos_status_ciclos_ciclo_id");
+
+                    b.HasOne("Clio.Domain.Biblioteca.Registro", null)
+                        .WithMany("Eventos")
+                        .HasForeignKey("RegistroId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_eventos_status_registro_registro_id");
+                });
+
+            modelBuilder.Entity("Clio.Domain.Biblioteca.Registro", b =>
+                {
+                    b.HasOne("Clio.Domain.Obras.Obra", null)
+                        .WithMany()
+                        .HasForeignKey("ObraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_registros_obras_obra_id");
+
+                    b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_registros_usuarios_usuario_id");
+                });
+
             modelBuilder.Entity("Clio.Domain.Contas.Perfil", b =>
                 {
                     b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
@@ -862,6 +1092,16 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_sessoes_refresh_usuarios_usuario_id");
                 });
 
+            modelBuilder.Entity("Clio.Infrastructure.Idempotencia.ChaveIdempotencia", b =>
+                {
+                    b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_chaves_idempotencia_usuarios_usuario_id");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -934,6 +1174,13 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_obra_generos_obras_obra_id");
+                });
+
+            modelBuilder.Entity("Clio.Domain.Biblioteca.Registro", b =>
+                {
+                    b.Navigation("Ciclos");
+
+                    b.Navigation("Eventos");
                 });
 #pragma warning restore 612, 618
         }

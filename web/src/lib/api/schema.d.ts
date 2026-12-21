@@ -57,6 +57,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/obras/{obraId}/registro": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O registro da pessoa para a obra. 404 se a obra não está na biblioteca dela. */
+        get: operations["ObterRegistroDaObra"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/cadastro": {
         parameters: {
             query?: never;
@@ -321,6 +338,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/registros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Põe uma obra na biblioteca como desejado, em curso ou concluído (com data aproximada). 409 registro_existente se já estiver. */
+        post: operations["CriarRegistro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registros/{id}/transicoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Muda o status do ciclo atual (começar, pausar, retomar, concluir, abandonar). 409 transicao_invalida fora de docs/04 §1.3. */
+        post: operations["MudarStatusRegistro"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registros/{id}/ciclos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ler ou assistir de novo: abre um novo ciclo em curso numa obra concluída, sem mexer nos anteriores. */
+        post: operations["ConsumirDeNovo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registros/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Tira a obra da biblioteca, com todos os ciclos e o histórico. */
+        delete: operations["RemoverRegistro"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -365,6 +450,16 @@ export interface components {
             declaraMaiorDe16: boolean;
             aceitaTermos: boolean;
         };
+        CicloResposta: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            numero: number | string;
+            status: components["schemas"]["StatusRegistro"];
+            inicio: null | components["schemas"]["DataResposta"];
+            fim: null | components["schemas"]["DataResposta"];
+            motivoAbandono: null | string;
+        };
         CreditoRequisicao: {
             nome: null | string;
             papel: components["schemas"]["PapelCredito"];
@@ -374,6 +469,15 @@ export interface components {
             pessoaId: string;
             nome: string;
             papel: components["schemas"]["PapelCredito"];
+        };
+        DataRequisicao: {
+            valor: string;
+            precisao?: components["schemas"]["PrecisaoData"];
+        };
+        DataResposta: {
+            /** Format: date */
+            valor: string;
+            precisao: components["schemas"]["PrecisaoData"];
         };
         EmailRequisicao: {
             email: string;
@@ -388,6 +492,14 @@ export interface components {
             email: string;
             nomeExibicao: string;
             fusoHorario: string;
+        };
+        EventoStatusResposta: {
+            de: null | components["schemas"]["StatusRegistro"];
+            para: components["schemas"]["StatusRegistro"];
+            /** Format: date-time */
+            em: string;
+            /** Format: int32 */
+            ciclo: number | string;
         };
         ExternoResposta: {
             situacao: components["schemas"]["SituacaoExterna"];
@@ -418,6 +530,15 @@ export interface components {
         IdExternoResposta: {
             fonte: components["schemas"]["FonteExterna"];
             valor: string;
+        };
+        NovoCicloRequisicao: {
+            data: null | components["schemas"]["DataRequisicao"];
+        };
+        NovoRegistroRequisicao: {
+            /** Format: uuid */
+            obraId: string;
+            status: components["schemas"]["StatusRegistro"];
+            data: null | components["schemas"]["DataRequisicao"];
         };
         ObraDetalheResposta: {
             /** Format: uuid */
@@ -465,8 +586,18 @@ export interface components {
         };
         /** @enum {unknown} */
         PapelCredito: "autor" | "tradutor" | "ilustrador" | "diretor" | "roteirista" | "criador" | "elenco";
+        /** @enum {unknown} */
+        PrecisaoData: "dia" | "mes" | "ano";
         PreferenciasResposta: {
             tema: components["schemas"]["Tema"];
+        };
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number | string;
+            detail?: null | string;
+            instance?: null | string;
         };
         ProvedoresResposta: {
             google: boolean;
@@ -477,6 +608,21 @@ export interface components {
             token: string;
             novaSenha: string;
         };
+        RegistroResposta: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            obraId: string;
+            status: components["schemas"]["StatusRegistro"];
+            /** Format: date-time */
+            criadoEm: string;
+            /** Format: date-time */
+            atualizadoEm: string;
+            transicoesPermitidas: components["schemas"]["StatusRegistro"][];
+            podeConsumirDeNovo: boolean;
+            ciclos: components["schemas"]["CicloResposta"][];
+            eventos: components["schemas"]["EventoStatusResposta"][];
+        };
         RenovarRequisicao: {
             tokenRenovacao: string;
         };
@@ -484,6 +630,8 @@ export interface components {
         SituacaoExterna: "nao_configurada" | "ok" | "indisponivel";
         /** @enum {unknown} */
         SituacaoPublicacao: "em_andamento" | "finalizada" | "cancelada" | "hiato" | null;
+        /** @enum {unknown} */
+        StatusRegistro: "desejado" | "em_curso" | "em_pausa" | "concluido" | "abandonado";
         StatusResposta: {
             nome: string;
             versao: string;
@@ -525,6 +673,11 @@ export interface components {
             tokenRenovacao: string;
             /** Format: date-time */
             renovacaoExpiraEm: string;
+        };
+        TransicaoRequisicao: {
+            para: components["schemas"]["StatusRegistro"];
+            data: null | components["schemas"]["DataRequisicao"];
+            motivo: null | string;
         };
     };
     responses: never;
@@ -604,6 +757,35 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    ObterRegistroDaObra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1097,7 +1279,10 @@ export interface operations {
     CadastrarObra: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1123,6 +1308,24 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -1153,6 +1356,241 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    CriarRegistro: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoRegistroRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MudarStatusRegistro: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransicaoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConsumirDeNovo: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoCicloRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoverRegistro: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };

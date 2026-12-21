@@ -51,6 +51,7 @@ internal static class ObrasEndpoints
                 _ => throw new InvalidOperationException("Resultado de cadastro desconhecido."),
             };
         })
+        .ComIdempotencia()
         .WithName("CadastrarObra")
         .WithSummary("Cadastra uma obra manualmente. 409 com codigo obra_duplicada (mesmo ISBN) ou obras_semelhantes (título e ano parecidos; reenvie com ignorarSemelhantes).");
 

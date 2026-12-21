@@ -37,6 +37,7 @@
 **ciclo** ★: id, registro_id, numero (1ª, 2ª leitura…), data_inicio, data_fim (com precisão: `dia | mes | ano`), progresso_atual (na unidade do acervo), total_personalizado (páginas da edição), modo_progresso (`paginas | percentual | minutos | episodios`, lista aberta), em_dia_desde★ (data em que alcançou o último lançamento), onde_consumiu (tags), motivo_abandono, origem (`manual | importacao`), nota_ciclo (opcional, [D6]).
 
 **evento_status** ★: registro_id, ciclo_id, de, para, em.
+*Implementado na 1.4 (tabelas `registros`, `ciclos`, `eventos_status`):* datas guardadas no 1º dia do período, com a precisão ao lado (`inicio_data` + `inicio_precisao`, idem `fim`). `de` é nulo no evento de entrada na biblioteca. Todo registro tem ao menos um ciclo, criado já na entrada (um `desejado` tem o 1º ciclo sem datas). Ciclos anteriores ao atual estão sempre concluídos. Nota, favorito, progresso e onde consumiu entram nas entregas seguintes.
 
 **historico_progresso** ✎: ciclo_id, em, valor, delta (unidade normalizada).
 

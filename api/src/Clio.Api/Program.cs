@@ -64,6 +64,7 @@ v1.MapAutenticacaoEndpoints();
 v1.MapContaEndpoints();
 v1.MapObrasEndpoints();
 v1.MapBuscaEndpoints();
+v1.MapRegistrosEndpoints();
 
 await app.RunAsync();
 
