@@ -7,7 +7,7 @@
 
 **obra**: id, tipo (`livro | filme | serie`, **lista aberta**, ver [04 §10](04-dominio-e-regras.md#10-extensibilidade-de-acervos)), titulo, titulo_original, ano, capa, sinopse, duracao_min (filme), total_paginas (livro, edição de referência), ✎ status_validacao★ (`validada | pendente | rejeitada`), criada_por (usuário, nullable), ids_externos★ (ISBN, IDs de catálogo), franquia_id★ (nullable), created_at.
 *Removido:* ~~streamings[]~~ (foi para o ciclo, E5) · ~~criadores[]~~ · ~~generos[]~~ · ~~obra_relacionada_id~~ · ~~temporadas JSON~~.
-*Implementado na 1.9:* a capa é `obras.capa_versao` (uuid, nula sem capa), e o avatar, `perfis.avatar_versao`. A versão monta as URLs das variantes no armazenamento ([10 §3.6](10-stack-e-arquitetura.md#36-imagens-r2)). A URL de origem das capas externas entra na 1.10.
+*Implementado na 1.9:* a capa é `obras.capa_versao` (uuid, nula sem capa), e o avatar, `perfis.avatar_versao`. A versão monta as URLs das variantes no armazenamento ([10 §3.6](10-stack-e-arquitetura.md#36-imagens-r2)). *Implementado na 1.10:* obras importadas guardam `obras.capa_origem` (URL da capa na fonte, usada direto e em tamanhos derivados da própria URL) e `obras.sincronizada_em` (quando os dados vieram da fonte; o TMDB pede atualização antes de 6 meses). Uma capa enviada (`capa_versao`) tem precedência. IDs externos: `tmdb` = `filme/N` ou `serie/N`; `open_library` = ID da obra (`OL27448W`).
 
 **temporada** ★: obra_id, numero, titulo, total_episodios, duracao_media_episodio_min, data_lancamento.
 *(Uma entidade em vez de JSON, para permitir "nova temporada disponível" e o cálculo de horas.)*

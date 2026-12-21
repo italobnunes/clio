@@ -16,7 +16,17 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Capa } from "@/components/capa";
 import { Icones } from "@/components/icones";
-import { descreverResumo, type Acervo, type Busca, type ObraResumo, type TipoObra } from "@/lib/obras";
+import { importarObra } from "@/app/(app)/_catalogo/acoes";
+import {
+  ROTULO_FONTE,
+  descreverResumo,
+  formatarAno,
+  type Acervo,
+  type Busca,
+  type ObraExterna,
+  type ObraResumo,
+  type TipoObra,
+} from "@/lib/obras";
 import { cn } from "@/lib/utils";
 
 type ContextoBusca = { abrir: () => void };
@@ -112,9 +122,10 @@ type Estado =
 /** Última resposta, com a consulta (termo + filtro) que ela atende. */
 type Respondida = { chave: string; busca: Busca | null };
 
-/** Uma linha navegável pelo teclado: obra, busca recente ou "cadastrar à mão". */
+/** Uma linha navegável pelo teclado: obra, obra de catálogo externo, busca recente ou "cadastrar à mão". */
 type Opcao =
   | { tipo: "obra"; id: string; obra: ObraResumo }
+  | { tipo: "externa"; id: string; obra: ObraExterna }
   | { tipo: "recente"; id: string; termo: string }
   | { tipo: "cadastrar"; id: string; termo: string };
 
@@ -132,6 +143,9 @@ function PainelBusca({ fechar }: { fechar: () => void }) {
   const [recentes, setRecentes] = useState<string[]>(lerRecentes);
   const [ativa, setAtiva] = useState(0);
   const campoRef = useRef<HTMLInputElement>(null);
+  // Escolher um resultado externo grava a obra no Clio antes de abrir a página dela.
+  const [importando, setImportando] = useState<string | null>(null);
+  const [erroImportacao, setErroImportacao] = useState<string | null>(null);
 
   /** Troca o filtro e devolve o foco ao campo, para as setas seguirem funcionando. */
   function filtrar(tipo: TipoObra | null) {
@@ -184,18 +198,30 @@ function PainelBusca({ fechar }: { fechar: () => void }) {
     [buscavel, respondida, chave],
   );
 
-  // Resultados agrupados por acervo, na ordem da lista de acervos.
+  const externas = useMemo(
+    () => (buscavel && respondida?.chave === chave && respondida.busca ? respondida.busca.externo.obras : []),
+    [buscavel, respondida, chave],
+  );
+
+  // Resultados agrupados por acervo, na ordem da lista de acervos: os do Clio primeiro, depois os de fora.
   const grupos = useMemo(
     () =>
       acervos
-        .map((acervo) => ({ acervo, obras: obras.filter((o) => o.tipo === acervo.tipo) }))
-        .filter((g) => g.obras.length > 0),
-    [acervos, obras],
+        .map((acervo) => ({
+          acervo,
+          obras: obras.filter((o) => o.tipo === acervo.tipo),
+          externas: externas.filter((o) => o.tipo === acervo.tipo),
+        }))
+        .filter((g) => g.obras.length + g.externas.length > 0),
+    [acervos, obras, externas],
   );
 
   const opcoes: Opcao[] = useMemo(() => {
     if (!buscavel) return recentes.map((t, i) => ({ tipo: "recente", id: `${idBase}-r${i}`, termo: t }));
-    const lista: Opcao[] = grupos.flatMap((g) => g.obras.map((obra) => ({ tipo: "obra" as const, id: `${idBase}-o${obra.id}`, obra })));
+    const lista: Opcao[] = grupos.flatMap((g) => [
+      ...g.obras.map((obra) => ({ tipo: "obra" as const, id: `${idBase}-o${obra.id}`, obra })),
+      ...g.externas.map((obra) => ({ tipo: "externa" as const, id: idExterna(idBase, obra), obra })),
+    ]);
     if (estado.fase === "pronto" || estado.fase === "erro") lista.push({ tipo: "cadastrar", id: `${idBase}-novo`, termo: termoLimpo });
     return lista;
   }, [buscavel, recentes, grupos, estado.fase, termoLimpo, idBase]);
@@ -215,9 +241,24 @@ function PainelBusca({ fechar }: { fechar: () => void }) {
     gravarRecentes(atualizadas);
   }
 
-  function escolher(opcao: Opcao) {
+  async function escolher(opcao: Opcao) {
     if (opcao.tipo === "recente") {
       setTermo(opcao.termo);
+      return;
+    }
+    if (opcao.tipo === "externa") {
+      if (importando) return;
+      setImportando(opcao.id);
+      setErroImportacao(null);
+      const resultado = await importarObra(opcao.obra.fonte, opcao.obra.idExterno, crypto.randomUUID());
+      setImportando(null);
+      if (!resultado.ok) {
+        setErroImportacao(resultado.mensagem);
+        return;
+      }
+      lembrar(termoLimpo);
+      fechar();
+      router.push(`/obras/${resultado.obraId}`);
       return;
     }
     lembrar(termoLimpo);
@@ -246,10 +287,12 @@ function PainelBusca({ fechar }: { fechar: () => void }) {
     gravarRecentes([]);
   }
 
-  const totalObras = obras.length;
+  const totalObras = obras.length + externas.length;
   const anuncio =
     estado.fase === "buscando"
       ? "Buscando…"
+      : importando
+        ? "Trazendo a obra para o Clio…"
       : estado.fase === "erro"
         ? "Não foi possível buscar agora."
         : estado.fase === "pronto"
@@ -384,6 +427,37 @@ function PainelBusca({ fechar }: { fechar: () => void }) {
                       </li>
                     );
                   })}
+                  {grupo.externas.map((obra) => {
+                    const opcao = opcoes.find((o) => o.tipo === "externa" && o.obra === obra)!;
+                    const Icone = Icones[obra.tipo];
+                    const detalhe = [obra.creditoPrincipal, formatarAno(obra.ano)].filter(Boolean).join(" · ");
+                    const fonte = ROTULO_FONTE[obra.fonte] ?? obra.fonte;
+                    const carregando = importando === opcao.id;
+                    return (
+                      <li key={opcao.id} {...propsOpcao(opcao)} aria-busy={carregando || undefined}>
+                        {obra.capa ? (
+                          <Capa imagem={obra.capa} tipo={obra.tipo} sizes="2rem" className="w-8 rounded-sm" />
+                        ) : (
+                          <Icone aria-hidden className="size-5 shrink-0 text-text-tertiary" strokeWidth={1.5} />
+                        )}
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate font-literaria text-lg leading-tight text-text">
+                            {obra.titulo}
+                            {obra.tituloOriginal && obra.tituloOriginal !== obra.titulo && (
+                              <span className="text-text-secondary"> ({obra.tituloOriginal})</span>
+                            )}
+                          </span>
+                          <span className="truncate text-xs text-text-secondary">
+                            {carregando ? "Trazendo para o Clio…" : detalhe}
+                          </span>
+                        </span>
+                        <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-[0.6875rem] text-text-tertiary">
+                          <span className="sr-only">do </span>
+                          {fonte}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </li>
             ))}
@@ -418,6 +492,11 @@ function PainelBusca({ fechar }: { fechar: () => void }) {
         {estado.fase === "buscando" && obras.length === 0 && (
           <p className="px-3 py-8 text-center text-sm text-text-secondary" aria-hidden>
             Buscando…
+          </p>
+        )}
+        {erroImportacao && (
+          <p role="alert" className="px-3 pt-2 pb-1 text-xs text-danger">
+            {erroImportacao}
           </p>
         )}
         {estado.fase === "pronto" && estado.busca.externo.situacao === "indisponivel" && (
@@ -474,4 +553,9 @@ export function BotaoBusca({ compacto = false }: { compacto?: boolean }) {
       <kbd className="rounded border border-border px-1.5 font-sans text-xs text-text-tertiary">Ctrl K</kbd>
     </button>
   );
+}
+
+/** Id de DOM para um resultado externo ("filme/603" tem barra): só letras, dígitos e hífen. */
+function idExterna(base: string, obra: ObraExterna) {
+  return `${base}-e-${obra.fonte}-${obra.idExterno.replace(/[^a-zA-Z0-9]/g, "-")}`;
 }

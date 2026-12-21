@@ -129,7 +129,7 @@ Visibilidade da anotação: privada (padrão) ou pública. Publicar uma anotaç�
 *Implementado na 1.8:* a nota vale depois de começar (não em "desejado") e pode ser tirada. O selo Aclamado é a nota 5 no momento, e some se a nota mudar. Favoritar com a lucerna vale em qualquer status. Na biblioteca, os filtros são nota mínima ("5 estrelas" lista as aclamadas), onde consumiu (em qualquer ciclo) e favoritas, e há a ordem "Maior nota".
 
 ## 6. Cadastro de obras
-1. **Busca em catálogo externo** preenche os metadados (filmes/séries e livros) [D12]. Os IDs externos (ISBN, IDs de catálogo) são guardados.
+1. **Busca em catálogo externo** preenche os metadados (filmes/séries e livros) [D12]. Os IDs externos (ISBN, IDs de catálogo) são guardados. *Implementado na 1.10:* escolher um resultado grava a obra já **validada** (os dados vêm de uma fonte reconhecida), com o ID externo e a capa de origem. Se alguém já a trouxe, é a mesma obra. Se a fonte não tiver dados mínimos (ex.: série sem temporadas), o caminho é o cadastro manual.
 2. **Cadastro manual completo** é o caminho obrigatório quando a obra não existe ou a integração está fora do ar. Inclui upload de capa (entrega 1.9). Anos antes de Cristo são aceitos (negativos; não existe ano zero).
 3. **Duplicatas:** verificar por ID externo, por título original + ano e por título traduzido + ano antes de criar.
    - **ID externo igual** (ex.: o mesmo ISBN) é a mesma obra: o cadastro é **bloqueado**. Se a obra existente for pendente de outra pessoa, o aviso não revela qual é.

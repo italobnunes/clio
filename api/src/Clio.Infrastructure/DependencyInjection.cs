@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddAutenticacao();
         services.AddEmail();
         services.AddImagens();
+        services.AddCatalogos(configuration);
         return services;
     }
 
@@ -81,7 +82,6 @@ public static class DependencyInjection
         services.AddScoped<Biblioteca.ServicoBiblioteca>();
         services.AddScoped<Biblioteca.ServicoAnotacoes>();
         services.AddScoped<Idempotencia.ServicoIdempotencia>();
-        // Catálogos externos (ICatalogoExterno) entram aqui na entrega 1.10.
         services.AddSingleton<IValidadorTokenGoogle, ValidadorTokenGoogle>();
 
         services
@@ -103,6 +103,52 @@ public static class DependencyInjection
                 };
             });
         services.AddAuthorization();
+    }
+
+    /// <summary>
+    /// Catálogos externos (docs/10 §3.5). Cada fonte só entra se estiver configurada: sem token, sem
+    /// TMDB. Os clientes HTTP têm retry, timeout por tentativa e circuit breaker.
+    /// </summary>
+    private static void AddCatalogos(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddMemoryCache();
+        services.AddOptions<Catalogo.OpcoesCatalogos>().BindConfiguration(Catalogo.OpcoesCatalogos.Secao);
+        var opcoes = configuration.GetSection(Catalogo.OpcoesCatalogos.Secao).Get<Catalogo.OpcoesCatalogos>() ?? new();
+        var versao = typeof(DependencyInjection).Assembly.GetName().Version?.ToString(2) ?? "1.0";
+
+        if (opcoes.Tmdb.Configurado)
+        {
+            services.AddHttpClient<Catalogo.CatalogoTmdb>(http =>
+                {
+                    http.BaseAddress = new Uri(opcoes.Tmdb.UrlApi);
+                    http.DefaultRequestHeaders.Authorization = new("Bearer", opcoes.Tmdb.TokenLeitura);
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd($"Clio/{versao}");
+                })
+                .AddStandardResilienceHandler(Resiliencia);
+            services.AddTransient<Catalogo.ICatalogoExterno>(sp => sp.GetRequiredService<Catalogo.CatalogoTmdb>());
+        }
+
+        if (opcoes.OpenLibrary.Ativo)
+        {
+            var contato = opcoes.OpenLibrary.Contato.Trim();
+            services.AddHttpClient<Catalogo.CatalogoOpenLibrary>(http =>
+                {
+                    http.BaseAddress = new Uri(opcoes.OpenLibrary.UrlApi);
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd(contato.Length > 0 ? $"Clio/{versao} ({contato})" : $"Clio/{versao}");
+                })
+                .AddStandardResilienceHandler(Resiliencia);
+            services.AddTransient<Catalogo.ICatalogoExterno>(sp => sp.GetRequiredService<Catalogo.CatalogoOpenLibrary>());
+        }
+    }
+
+    /// <summary>A busca espera no máximo 4 s: poucas tentativas curtas, e o circuito abre se a fonte cair.</summary>
+    private static void Resiliencia(Microsoft.Extensions.Http.Resilience.HttpStandardResilienceOptions o)
+    {
+        o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(3);
+        o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(8);
+        o.Retry.MaxRetryAttempts = 1;
+        o.Retry.Delay = TimeSpan.FromMilliseconds(200);
+        o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
     }
 
     private static void AddImagens(this IServiceCollection services)

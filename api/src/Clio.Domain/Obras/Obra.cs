@@ -39,6 +39,15 @@ public sealed class Obra
     /// <summary>Versão da capa enviada (as variantes ficam em capas/{obra}/{versão}/); nula sem capa.</summary>
     public Guid? CapaVersao { get; private set; }
 
+    /// <summary>Capa no catálogo de origem (TMDB, Open Library), carregada de lá. Vale quando não há capa enviada.</summary>
+    public string? CapaOrigem { get; private set; }
+
+    /// <summary>
+    /// Quando os dados vieram do catálogo de origem. O TMDB não permite guardar dados por mais
+    /// de 6 meses: obras importadas precisam ser atualizadas antes disso (docs/10 §3.5).
+    /// </summary>
+    public DateTimeOffset? SincronizadaEm { get; private set; }
+
     public DateTimeOffset CriadaEm { get; private set; }
 
     /// <summary>Formas comparáveis dos títulos, para achar duplicatas.</summary>
@@ -120,6 +129,28 @@ public sealed class Obra
         var anterior = CapaVersao;
         CapaVersao = versao;
         return anterior;
+    }
+
+    /// <summary>
+    /// Obra trazida de um catálogo externo (docs/04 §6): os dados vêm de uma fonte confiável, então
+    /// ela já nasce validada e visível para todos. O ID na fonte impede importar a mesma obra duas vezes.
+    /// </summary>
+    public static Obra CriarImportada(
+        NovaObra dados,
+        IReadOnlyList<(Pessoa Pessoa, PapelCredito Papel)> creditos,
+        IReadOnlyList<Genero> generos,
+        FonteExterna fonte,
+        string idExterno,
+        string? capaOrigem,
+        Guid importadaPor,
+        DateTimeOffset agora)
+    {
+        var obra = CriarManual(dados, creditos, generos, importadaPor, agora);
+        obra.StatusValidacao = StatusValidacao.Validada;
+        obra._idsExternos.Add(new IdExterno(fonte, idExterno));
+        obra.CapaOrigem = capaOrigem;
+        obra.SincronizadaEm = agora;
+        return obra;
     }
 
     /// <summary>Quem pode ver: obras validadas para todos; pendentes e rejeitadas só para quem criou.</summary>

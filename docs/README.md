@@ -20,6 +20,6 @@ Fonte da verdade do projeto, reorganizada a partir de [`doc-criacao-inicial/prom
 
 ## Como seguir
 1. ~~Revisar a análise~~ · ~~fechar as decisões de produto 🔴~~ · ~~definir a stack~~
-2. Pendências 🔴 restantes: marca "Clio" no INPI (D11) e termos dos catálogos externos (D12).
+2. Pendências restantes: marca "Clio" no INPI (D11, 🔴) e a chave do TMDB (D12, 🟡; termos já conferidos).
 3. ~~Fase 0: esqueleto do repositório e autenticação~~. Restam logo, termos de uso e protótipo ([08](08-roadmap.md#fase-0-fundação-sem-código-de-produto)).
 4. Fase 1: seguir as [entregas em ordem](08-roadmap.md#entregas-da-fase-1-em-ordem), a partir da 1.1 (casca do app).

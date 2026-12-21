@@ -22,7 +22,9 @@ public sealed class UrlsImagem(IOptions<OpcoesArmazenamento> opcoes)
 
     public static string ChaveVariante(string prefixo, Guid versao, int largura) => $"{prefixo}{versao}/{largura}.webp";
 
-    public ImagemPublica? Capa(Guid obraId, Guid? versao) => Imagem(PrefixoCapa(obraId), versao, FinalidadeImagem.Capa);
+    /// <summary>A capa enviada vale mais; sem ela, a do catálogo de origem.</summary>
+    public ImagemPublica? Capa(Guid obraId, Guid? versao, string? origem = null) =>
+        Imagem(PrefixoCapa(obraId), versao, FinalidadeImagem.Capa) ?? CapasExternas.Imagem(origem);
 
     public ImagemPublica? Avatar(Guid usuarioId, Guid? versao) => Imagem(PrefixoAvatar(usuarioId), versao, FinalidadeImagem.Avatar);
 

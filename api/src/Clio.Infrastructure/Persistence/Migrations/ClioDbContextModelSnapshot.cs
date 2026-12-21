@@ -567,6 +567,10 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("ano");
 
+                    b.Property<string>("CapaOrigem")
+                        .HasColumnType("text")
+                        .HasColumnName("capa_origem");
+
                     b.Property<Guid?>("CapaVersao")
                         .HasColumnType("uuid")
                         .HasColumnName("capa_versao");
@@ -582,6 +586,10 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.Property<int?>("DuracaoMin")
                         .HasColumnType("integer")
                         .HasColumnName("duracao_min");
+
+                    b.Property<DateTimeOffset?>("SincronizadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sincronizada_em");
 
                     b.Property<string>("Sinopse")
                         .HasMaxLength(4000)

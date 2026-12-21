@@ -200,6 +200,7 @@ function CabecalhoObra({
       )}
 
       {isbn && <p className="text-xs text-text-tertiary">ISBN {isbn}</p>}
+      <Origem obra={obra} />
     </article>
   );
 }
@@ -237,5 +238,29 @@ function EsqueletoCabecalho() {
         <div className="h-4 w-1/2 animate-pulse rounded bg-surface" />
       </div>
     </div>
+  );
+}
+
+/** De onde vieram os dados, com link para a página da obra na fonte (atribuição pedida pelos termos). */
+function Origem({ obra }: { obra: ObraDetalhe }) {
+  const tmdb = obra.idsExternos.find((i) => i.fonte === "tmdb")?.valor;
+  const openLibrary = obra.idsExternos.find((i) => i.fonte === "open_library")?.valor;
+  const fonte = tmdb
+    ? { nome: "TMDB", url: `https://www.themoviedb.org/${tmdb.replace("filme/", "movie/").replace("serie/", "tv/")}` }
+    : openLibrary
+      ? { nome: "Open Library", url: `https://openlibrary.org/works/${openLibrary}` }
+      : null;
+  if (!fonte) return null;
+  return (
+    <p className="text-xs text-text-tertiary">
+      Dados e capa:{" "}
+      <a href={fonte.url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:text-text-secondary hover:underline">
+        {fonte.nome}
+      </a>{" "}
+      ·{" "}
+      <a href="/configuracoes#creditos" className="underline-offset-4 hover:text-text-secondary hover:underline">
+        créditos
+      </a>
+    </p>
   );
 }

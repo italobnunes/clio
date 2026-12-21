@@ -120,7 +120,18 @@ api/
 - **Fallback obrigatório:** se a fonte falhar ou não houver chave configurada, a busca devolve só resultados locais mais a opção "cadastrar manualmente".
 - **Já no lugar (1.3):** a interface `ICatalogoExterno` (fonte, acervos cobertos, `BuscarAsync`). A busca consulta as fontes dos acervos pedidos em paralelo, com prazo de 4 s, e responde `externo.situacao` = `nao_configurada | ok | indisponivel`. Resultados externos que já estão no catálogo (mesma fonte e ID) são omitidos. Nenhum adaptador registrado ainda: eles chegam na 1.10.
 - Job semanal para atualizar metadados de séries "em andamento" (novas temporadas → aviso "em dia").
-- ⚠️ **Antes de integrar:** confirmar os termos atuais de cada fonte (uso comercial, limites de chamada e atribuição obrigatória). O TMDB, por exemplo, exige atribuição visível no app.
+- **Termos conferidos (dez/2026):**
+  - **TMDB:** uso gratuito só **não comercial**; cobrar dos usuários exige contrato por escrito com o TMDB (sales@themoviedb.org). Atribuição: o logo do TMDB, menos destacado que o do Clio, e o aviso "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB." numa seção de créditos. Dados guardados podem ter **no máximo 6 meses**: é preciso atualizar ou descartar. Cerca de 40 req/s; respeitar 429. Proibido usar os dados para treinar modelos.
+  - **Open Library:** 1 req/s anônimo, 3 req/s com User-Agent que traga nome do app e contato. Sem uso em massa, e não é feita para ser o backend de um serviço comercial de alto tráfego. Capas por ID sem limite (por ISBN, 100 a cada 5 min); apontar direto para `covers.openlibrary.org` é o uso previsto, com um link de volta como cortesia.
+  - **Google Books:** ficou para depois; conferir os termos quando entrar.
+- **Implementado na 1.10:**
+  - Adaptadores `CatalogoTmdb` (filmes e séries; IDs `filme/N` e `serie/N`) e `CatalogoOpenLibrary` (livros; ID da obra, como `OL27448W`; termo com cara de ISBN vira `isbn:`). Cada um tem seu `HttpClient` tipado com `AddStandardResilienceHandler`: 3 s por tentativa, 8 s no total, 1 nova tentativa e circuit breaker com janela de 30 s. Buscas ficam 10 min em `IMemoryCache`. Texto externo passa por uma limpeza que tira caracteres de controle (os catálogos de biblioteca marcam artigos com U+0098/U+009C).
+  - Configuração em `Catalogos` (appsettings). O token de leitura do TMDB vai em user-secrets (`Catalogos:Tmdb:TokenLeitura`); sem ele, o TMDB não é registrado e a busca responde `nao_configurada` para filmes e séries. A Open Library liga por `Catalogos:OpenLibrary:Ativo` e usa `Catalogos:OpenLibrary:Contato` no User-Agent, quando preenchido.
+  - `POST /v1/obras/importar` (fonte, idExterno) grava a obra: 201 se criou, 200 se já existia (sem consultar a fonte de novo), 404 se a fonte não acha, 422 `dados_incompletos` (ex.: série sem temporadas; o caminho é cadastrar à mão) e 503 `catalogo_indisponivel`. A obra importada já nasce **validada**, com o ID externo, a capa de origem e `sincronizada_em`. Gêneros que o Clio não tem são ignorados.
+  - Na web, a busca global lista os resultados externos dentro de cada acervo, com capa e a fonte. Escolher um importa e abre a página da obra. A página mostra a fonte dos dados com link, e Configurações tem a seção "Sobre e créditos" com o aviso do TMDB e o link da Open Library.
+  - O logo oficial do TMDB (versão curta, sem alterações) fica em `web/public/creditos/tmdb.svg`, na seção de créditos.
+  - **Falta:** o job que atualiza obras do TMDB antes de 6 meses (entra com o job semanal acima, nos jobs da 1.15).
+- **Uso comercial:** se o Clio passar a cobrar, o TMDB exige contrato, e a Open Library deixa de servir como fonte principal. Rever antes de qualquer plano pago.
 
 ### 3.6 Imagens (R2)
 - Upload de capa e avatar por **URL assinada** gerada pela API. Depois do upload, a API valida tipo e tamanho e gera variantes redimensionadas.

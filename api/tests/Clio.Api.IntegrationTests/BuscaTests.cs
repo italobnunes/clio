@@ -215,9 +215,11 @@ public sealed class BuscaTests(ClioApiFactory factory) : IClassFixture<ClioApiFa
 
         public IReadOnlySet<TipoObra> Tipos { get; } = new HashSet<TipoObra> { TipoObra.Livro };
 
-        public Task<IReadOnlyList<ObraExterna>> BuscarAsync(string termo, CancellationToken ct) =>
+        public Task<IReadOnlyList<ObraExterna>> BuscarAsync(string termo, TipoObra? tipo, CancellationToken ct) =>
             _falhar
                 ? throw new HttpRequestException("Fonte fora do ar.")
                 : Task.FromResult<IReadOnlyList<ObraExterna>>(obras);
+
+        public Task<DetalheExterno?> ObterAsync(string idExterno, CancellationToken ct) => Task.FromResult<DetalheExterno?>(null);
     }
 }

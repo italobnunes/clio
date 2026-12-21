@@ -4,6 +4,8 @@ using Clio.Domain.Obras;
 using Clio.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Clio.Infrastructure.Catalogo;
+using Microsoft.Extensions.Logging;
 
 namespace Clio.Infrastructure.Obras;
 
@@ -16,7 +18,8 @@ public sealed record ObraResumo(
     int? Ano,
     StatusValidacao StatusValidacao,
     string? CreditoPrincipal,
-    Guid? CapaVersao);
+    Guid? CapaVersao,
+    string? CapaOrigem);
 
 public abstract record ResultadoCadastroObra
 {
@@ -30,8 +33,29 @@ public abstract record ResultadoCadastroObra
     public sealed record Semelhantes(IReadOnlyList<ObraResumo> Obras) : ResultadoCadastroObra;
 }
 
+public abstract record ResultadoImportacao
+{
+    /// <summary>Obra criada agora a partir da fonte.</summary>
+    public sealed record Criada(Obra Obra) : ResultadoImportacao;
+
+    /// <summary>A obra já estava no catálogo (mesma fonte e ID): não duplica.</summary>
+    public sealed record Existente(Obra Obra) : ResultadoImportacao;
+
+    public sealed record NaoEncontrada : ResultadoImportacao;
+
+    /// <summary>A fonte não está configurada, falhou ou demorou demais.</summary>
+    public sealed record Indisponivel : ResultadoImportacao;
+
+    /// <summary>A fonte não tem o mínimo para uma obra válida (ex.: série sem temporadas): cadastrar à mão.</summary>
+    public sealed record Incompleta(Dictionary<string, string[]> Erros) : ResultadoImportacao;
+}
+
 /// <summary>Cadastro e consulta de obras (docs/04 §6).</summary>
-public sealed class ServicoObras(ClioDbContext db, TimeProvider relogio)
+public sealed partial class ServicoObras(
+    ClioDbContext db,
+    TimeProvider relogio,
+    IEnumerable<ICatalogoExterno> catalogos,
+    ILogger<ServicoObras> log)
 {
     private const int MaximoSemelhantes = 10;
 
@@ -121,6 +145,86 @@ public sealed class ServicoObras(ClioDbContext db, TimeProvider relogio)
         return new ResultadoCadastroObra.Criada(obra);
     }
 
+    private static readonly TimeSpan TempoMaximoImportacao = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Grava no catálogo a obra escolhida num resultado externo (docs/04 §6). Depois disso ela não
+    /// depende mais da fonte para aparecer. Importar de novo a mesma obra devolve a que já existe.
+    /// </summary>
+    public async Task<ResultadoImportacao> ImportarAsync(FonteExterna fonte, string idExterno, Guid usuarioId, CancellationToken ct)
+    {
+        if (await ObterPorIdExternoAsync(fonte, idExterno, ct) is { } existente)
+        {
+            return new ResultadoImportacao.Existente(existente);
+        }
+
+        if (catalogos.FirstOrDefault(c => c.Fonte == fonte) is not { } catalogo)
+        {
+            return new ResultadoImportacao.Indisponivel();
+        }
+
+        DetalheExterno? detalhe;
+        using (var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            prazo.CancelAfter(TempoMaximoImportacao);
+            try
+            {
+                detalhe = await catalogo.ObterAsync(idExterno, prazo.Token);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+                or Polly.CircuitBreaker.BrokenCircuitException or Polly.Timeout.TimeoutRejectedException
+                || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+            {
+                ImportacaoFalhou(log, ex, fonte, idExterno);
+                return new ResultadoImportacao.Indisponivel();
+            }
+        }
+
+        if (detalhe is null)
+        {
+            return new ResultadoImportacao.NaoEncontrada();
+        }
+
+        var dados = detalhe.Dados;
+        var erros = ValidacaoObra.Validar(dados, relogio.GetUtcNow().Year);
+        if (erros.Count > 0)
+        {
+            return new ResultadoImportacao.Incompleta(erros);
+        }
+
+        var slugs = dados.GenerosOuVazio.Distinct().ToArray();
+        var generos = await db.Generos.Where(g => slugs.Contains(g.Slug)).ToListAsync(ct);
+        var creditos = await ResolverPessoasAsync(dados.CreditosOuVazio.Where(c => Texto.Limpar(c.Nome) is not null).ToList(), ct);
+        var obra = Obra.CriarImportada(dados, creditos, generos, fonte, idExterno, detalhe.Capa, usuarioId, relogio.GetUtcNow());
+        db.Obras.Add(obra);
+
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Outra pessoa importou a mesma obra ao mesmo tempo.
+            db.ChangeTracker.Clear();
+            return await ObterPorIdExternoAsync(fonte, idExterno, ct) is { } gravada
+                ? new ResultadoImportacao.Existente(gravada)
+                : throw new InvalidOperationException("Importação em conflito sem obra gravada.", ex);
+        }
+
+        return new ResultadoImportacao.Criada(obra);
+    }
+
+    private Task<Obra?> ObterPorIdExternoAsync(FonteExterna fonte, string valor, CancellationToken ct) =>
+        db.Obras.AsNoTracking()
+            .Where(o => o.IdsExternos.Any(i => i.Fonte == fonte && i.Valor == valor))
+            .Include(o => o.Creditos).ThenInclude(c => c.Pessoa)
+            .Include(o => o.Generos)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(ct);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Importação de {Fonte} {IdExterno} falhou.")]
+    private static partial void ImportacaoFalhou(ILogger logger, Exception ex, FonteExterna fonte, string idExterno);
+
     private async Task<ResultadoCadastroObra.Duplicada?> ObraComIdExternoAsync(FonteExterna fonte, string valor, Guid usuarioId, CancellationToken ct)
     {
         var existente = await db.Obras.AsNoTracking()
@@ -173,5 +277,6 @@ public sealed class ServicoObras(ClioDbContext db, TimeProvider relogio)
     public static ObraResumo Resumir(Obra o) => new(
         o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.StatusValidacao,
         o.Creditos.OrderBy(c => c.Ordem).Select(c => c.Pessoa.Nome).FirstOrDefault(),
-        o.CapaVersao);
+        o.CapaVersao,
+        o.CapaOrigem);
 }

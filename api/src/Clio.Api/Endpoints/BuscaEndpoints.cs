@@ -52,10 +52,11 @@ internal static class BuscaEndpoints
 }
 
 internal sealed record ObraExternaResposta(
-    FonteExterna Fonte, string IdExterno, TipoObra Tipo, string Titulo, string? TituloOriginal, int? Ano, string? CreditoPrincipal)
+    FonteExterna Fonte, string IdExterno, TipoObra Tipo, string Titulo, string? TituloOriginal, int? Ano, string? CreditoPrincipal,
+    ImagemResposta? Capa)
 {
     public static ObraExternaResposta De(ObraExterna o) =>
-        new(o.Fonte, o.IdExterno, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.CreditoPrincipal);
+        new(o.Fonte, o.IdExterno, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.CreditoPrincipal, ImagemResposta.De(CapasExternas.Imagem(o.Capa)));
 }
 
 internal sealed record ExternoResposta(SituacaoExterna Situacao, IReadOnlyList<ObraExternaResposta> Obras);

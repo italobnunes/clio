@@ -56,6 +56,34 @@ internal static class ObrasEndpoints
         .WithName("CadastrarObra")
         .WithSummary("Cadastra uma obra manualmente. 409 com codigo obra_duplicada (mesmo ISBN) ou obras_semelhantes (título e ano parecidos; reenvie com ignorarSemelhantes).");
 
+        obras.MapPost("/importar", async Task<Results<Created<ObraDetalheResposta>, Ok<ObraDetalheResposta>, NotFound, ProblemHttpResult, UnauthorizedHttpResult>> (
+            ImportacaoObraRequisicao requisicao, ClaimsPrincipal principal, ServicoObras servico, UrlsImagem urls, CancellationToken ct) =>
+        {
+            if (UsuarioId(principal) is not { } usuarioId)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            return await servico.ImportarAsync(requisicao.Fonte, requisicao.IdExterno?.Trim() ?? "", usuarioId, ct) switch
+            {
+                ResultadoImportacao.Criada c => TypedResults.Created($"/v1/obras/{c.Obra.Id}", ObraDetalheResposta.De(c.Obra, usuarioId, urls)),
+                ResultadoImportacao.Existente e => TypedResults.Ok(ObraDetalheResposta.De(e.Obra, usuarioId, urls)),
+                ResultadoImportacao.NaoEncontrada => TypedResults.NotFound(),
+                ResultadoImportacao.Incompleta i => TypedResults.Problem(
+                    title: "A fonte não tem dados suficientes desta obra. Cadastre à mão.",
+                    statusCode: StatusCodes.Status422UnprocessableEntity,
+                    extensions: new Dictionary<string, object?> { ["codigo"] = "dados_incompletos", ["errors"] = i.Erros }),
+                _ => TypedResults.Problem(
+                    title: "O catálogo externo não respondeu. Tente de novo ou cadastre à mão.",
+                    statusCode: StatusCodes.Status503ServiceUnavailable,
+                    extensions: new Dictionary<string, object?> { ["codigo"] = "catalogo_indisponivel" }),
+            };
+        })
+        .ComIdempotencia()
+        .WithName("ImportarObra")
+        .WithSummary("Grava no catálogo uma obra de um resultado externo da busca (fonte e idExterno). 201 se criou; 200 se já existia. " +
+            "422 dados_incompletos (cadastre à mão) e 503 catalogo_indisponivel.");
+
         obras.MapGet("/{id:guid}", async Task<Results<Ok<ObraDetalheResposta>, NotFound, UnauthorizedHttpResult>> (
             Guid id, ClaimsPrincipal principal, ServicoObras servico, UrlsImagem urls, CancellationToken ct) =>
         {
@@ -104,13 +132,15 @@ internal sealed record CadastroObraRequisicao(
         Isbn);
 }
 
+internal sealed record ImportacaoObraRequisicao(FonteExterna Fonte, string? IdExterno);
+
 internal sealed record GeneroResposta(string Slug, string Nome);
 
 internal sealed record ObraResumoResposta(
     Guid Id, TipoObra Tipo, string Titulo, string? TituloOriginal, int? Ano, StatusValidacao StatusValidacao, string? CreditoPrincipal, ImagemResposta? Capa)
 {
     public static ObraResumoResposta De(ObraResumo o, UrlsImagem urls) =>
-        new(o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.StatusValidacao, o.CreditoPrincipal, ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao)));
+        new(o.Id, o.Tipo, o.Titulo, o.TituloOriginal, o.Ano, o.StatusValidacao, o.CreditoPrincipal, ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao, o.CapaOrigem)));
 }
 
 internal sealed record TemporadaResposta(int Numero, string? Titulo, int TotalEpisodios, int? DuracaoMediaEpisodioMin);
@@ -148,6 +178,6 @@ internal sealed record ObraDetalheResposta(
         [.. o.Creditos.OrderBy(c => c.Ordem).Select(c => new CreditoResposta(c.PessoaId, c.Pessoa.Nome, c.Papel))],
         [.. o.Generos.OrderBy(g => g.Nome).Select(g => new GeneroResposta(g.Slug, g.Nome))],
         [.. o.IdsExternos.Select(i => new IdExternoResposta(i.Fonte, i.Valor))],
-        ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao)),
+        ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao, o.CapaOrigem)),
         o.PodeEditarCapa(usuarioId));
 }

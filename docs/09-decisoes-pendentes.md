@@ -23,7 +23,7 @@ Ao decidir, registre aqui (data e escolha) e atualize o documento afetado.
 | # | Decisão | Próximo passo | Prio |
 |---|---|---|---|
 | D11 | Marca "Clio" | **Ação:** busca no INPI (classes 9, 41 e 42) e checagem de domínio. Conflitos conhecidos: Clio (software jurídico), Renault Clio, Clio Awards. Ter variações de reserva ("Clio Musa", "Clio.app"). | 🔴 |
-| D12 | Fontes de catálogo externo | **Fontes escolhidas:** TMDB (filmes e séries), Google Books e Open Library (livros), atrás de adaptadores com fallback manual ([10 §3.5](10-stack-e-arquitetura.md#35-catálogos-externos-d12)). **Falta:** confirmar os termos atuais de cada uma (uso comercial, limites, atribuição) e criar as chaves. | 🔴 |
+| D12 | Fontes de catálogo externo | **Fontes escolhidas:** TMDB (filmes e séries) e Open Library (livros), atrás de adaptadores com fallback manual; Google Books fica para depois. **Termos conferidos** em dez/2026 ([10 §3.5](10-stack-e-arquitetura.md#35-catálogos-externos-d12)): o TMDB é gratuito só para uso não comercial, pede logo e aviso nos créditos e limita a 6 meses o tempo dos dados guardados; a Open Library limita a 3 req/s com contato no User-Agent. Isso pesa na D1: um plano pago exige contrato com o TMDB. **Falta:** a chave do TMDB (user-secrets em dev, segredo em produção) e o contato do User-Agent da Open Library. | 🟡 |
 
 ## 🟡 / ⚪ Pendentes
 

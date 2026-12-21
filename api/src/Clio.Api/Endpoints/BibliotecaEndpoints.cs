@@ -123,7 +123,7 @@ internal sealed record ItemBibliotecaResposta(
                 o.Id, o.Tipo, o.Titulo, o.Ano, resumo.CreditoPrincipal, o.StatusValidacao, o.SituacaoPublicacao,
                 [.. o.Generos.Select(g => g.Slug)],
                 [.. o.Temporadas.OrderBy(t => t.Numero).Select(t => new TemporadaCurtaResposta(t.Numero, t.TotalEpisodios))],
-                ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao))),
+                ImagemResposta.De(urls.Capa(o.Id, o.CapaVersao, o.CapaOrigem))),
             r.Status,
             ciclo.Numero,
             DataResposta.De(ciclo.Inicio),

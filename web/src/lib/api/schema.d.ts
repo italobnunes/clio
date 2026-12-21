@@ -445,6 +445,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/obras/importar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Grava no catálogo uma obra de um resultado externo da busca (fonte e idExterno). 201 se criou; 200 se já existia. 422 dados_incompletos (cadastre à mão) e 503 catalogo_indisponivel. */
+        post: operations["ImportarObra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/obras/{id}": {
         parameters: {
             query?: never;
@@ -843,6 +860,10 @@ export interface components {
             url: string;
             variantes: components["schemas"]["VarianteImagemResposta"][];
         };
+        ImportacaoObraRequisicao: {
+            fonte: components["schemas"]["FonteExterna"];
+            idExterno: null | string;
+        };
         ItemBibliotecaResposta: {
             /** Format: uuid */
             registroId: string;
@@ -917,6 +938,7 @@ export interface components {
             /** Format: int32 */
             ano: null | number | string;
             creditoPrincipal: null | string;
+            capa: null | components["schemas"]["ImagemResposta"];
         };
         ObraItemResposta: {
             /** Format: uuid */
@@ -2090,6 +2112,67 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ImportarObra: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportacaoObraRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObraDetalheResposta"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObraDetalheResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Conflict */
             409: {

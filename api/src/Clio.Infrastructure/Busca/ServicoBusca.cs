@@ -167,7 +167,7 @@ public sealed partial class ServicoBusca(
         {
             try
             {
-                return (Ok: true, Obras: await fonte.BuscarAsync(termo, prazo.Token));
+                return (Ok: true, Obras: await fonte.BuscarAsync(termo, tipo, prazo.Token));
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {

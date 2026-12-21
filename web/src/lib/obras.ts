@@ -9,6 +9,15 @@ export type ObraDetalhe = components["schemas"]["ObraDetalheResposta"];
 export type StatusValidacao = components["schemas"]["StatusValidacao"];
 export type ObraResumo = components["schemas"]["ObraResumoResposta"];
 export type Busca = components["schemas"]["BuscaResposta"];
+export type ObraExterna = components["schemas"]["ObraExternaResposta"];
+export type FonteExterna = components["schemas"]["FonteExterna"];
+
+/** Nome de cada catálogo externo, para dizer de onde vem um resultado. */
+export const ROTULO_FONTE: Partial<Record<FonteExterna, string>> = {
+  tmdb: "TMDB",
+  open_library: "Open Library",
+  google_books: "Google Books",
+};
 
 /** Rótulos de exibição. Os códigos vêm da API (docs/07); aqui só o texto em pt-BR. */
 export const ROTULO_PAPEL: Record<PapelCredito, string> = {

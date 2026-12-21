@@ -35,6 +35,8 @@ public sealed class ClioApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("Autenticacao:SegundosToleranciaReuso", "0");
         builder.UseSetting("Email:SmtpHost", "smtp.invalido");
         builder.UseSetting("LimiteTentativas:AutenticacaoPorMinuto", "10000");
+        builder.UseSetting("Catalogos:OpenLibrary:Ativo", "false"); // testes nunca saem para a internet
+        builder.UseSetting("Catalogos:Tmdb:TokenLeitura", "");
         builder.UseSetting("Armazenamento:Endpoint", "http://armazenamento.teste");
         builder.UseSetting("Armazenamento:Bucket", "clio");
         builder.UseSetting("Armazenamento:ChaveAcesso", "teste");
