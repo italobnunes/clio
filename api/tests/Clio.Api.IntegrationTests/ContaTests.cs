@@ -326,10 +326,9 @@ public sealed partial class ContaTests(ClioApiFactory factory) : IClassFixture<C
     }
 
     [Fact]
-    public async Task Exclusao_SemSenha_PedeOEmailDigitado_EMantemObrasValidadas()
+    public async Task Exclusao_SemSenha_PedeConfirmacaoPorEmail_EMantemObrasValidadas()
     {
         var (client, email) = await ClienteGoogleAsync();
-        await AssertErroEm(await client.PostAsJsonAsync(U("/v1/eu/exclusao"), new { emailConfirmacao = "outro@teste.clio" }, Ct), "emailConfirmacao");
 
         // Uma obra cadastrada por ela e já validada continua no catálogo, sem autoria.
         var obra = await (await client.PostAsJsonAsync(U("/v1/obras"),
@@ -341,14 +340,40 @@ public sealed partial class ContaTests(ClioApiFactory factory) : IClassFixture<C
             await db.Database.ExecuteSqlAsync($"update obras set status_validacao = 'validada' where id = {obraId}", Ct);
         }
 
-        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync(U("/v1/eu/exclusao"), new { emailConfirmacao = email.ToUpperInvariant() }, Ct)).StatusCode);
+        // O pedido só manda o link: a sessão aberta não basta, nada é bloqueado nem enfileirado.
+        var jobsAntes = factory.Jobs.Pendentes;
+        var pedido = await (await client.PostAsJsonAsync(U("/v1/eu/exclusao"), new { }, Ct)).LerJsonAsync(HttpStatusCode.Accepted);
+        Assert.True(pedido.GetProperty("confirmacaoPorEmail").GetBoolean());
+        Assert.Equal(jobsAntes, factory.Jobs.Pendentes);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(U("/v1/eu/conta"), Ct)).StatusCode);
+
+        var (caminho, u, t) = factory.Emails.LinkDoUltimo(email);
+        Assert.Equal("/confirmar-exclusao", caminho);
+        Assert.Contains("exclusão", factory.Emails.Ultima(email).Assunto, StringComparison.Ordinal);
+
+        var anonimo = factory.CreateClient();
+        var invalido = await anonimo.PostAsJsonAsync(U("/v1/auth/exclusao/confirmar"), new { usuarioId = u, token = t + "x" }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalido.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync(U("/v1/eu/exclusao"), new { }, Ct)).StatusCode);
+        Assert.Equal(jobsAntes, factory.Jobs.Pendentes);
+
+        // O link (do primeiro pedido, ainda válido) confirma; abrir de novo não enfileira outra vez.
+        Assert.Equal(HttpStatusCode.NoContent, (await anonimo.PostAsJsonAsync(U("/v1/auth/exclusao/confirmar"), new { usuarioId = u, token = t }, Ct)).StatusCode);
+        Assert.Equal(jobsAntes + 1, factory.Jobs.Pendentes);
+        Assert.Equal(HttpStatusCode.NoContent, (await anonimo.PostAsJsonAsync(U("/v1/auth/exclusao/confirmar"), new { usuarioId = u, token = t }, Ct)).StatusCode);
+        Assert.Equal(jobsAntes + 1, factory.Jobs.Pendentes);
+
         await factory.Jobs.ExecutarAsync();
 
         await using (var escopo = factory.Services.CreateAsyncScope())
         {
             var db = escopo.ServiceProvider.GetRequiredService<ClioDbContext>();
+            Assert.False(await db.Users.AnyAsync(x => x.Id == u, Ct));
             var restante = await db.Obras.AsNoTracking().SingleAsync(o => o.Id == obraId, Ct);
             Assert.Null(restante.CriadaPor);
         }
+
+        // Depois de apagada, o link não serve para nada.
+        Assert.Equal(HttpStatusCode.BadRequest, (await anonimo.PostAsJsonAsync(U("/v1/auth/exclusao/confirmar"), new { usuarioId = u, token = t }, Ct)).StatusCode);
     }
 }

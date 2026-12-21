@@ -85,15 +85,20 @@ export async function pedirExportacao(): Promise<ResultadoAcao> {
   return response?.ok ? { ok: true } : { ok: false, mensagem: "Não foi possível pedir o arquivo agora. Tente novamente." };
 }
 
-/** Exclui a conta: a API bloqueia e encerra as sessões na hora; aqui se apagam os cookies. */
+/**
+ * Exclui a conta. Com senha, a API bloqueia e encerra as sessões na hora; aqui se apagam os cookies.
+ * Sem senha, a API só manda um link de confirmação ao e-mail da conta.
+ */
 export async function excluirConta(_: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
   const senha = texto(dados, "senhaExclusao");
-  const emailConfirmacao = texto(dados, "emailConfirmacao");
   const api = await apiDaRequisicao();
-  const { response, error } = await api
-    .POST("/v1/eu/exclusao", { body: { senha: senha || null, emailConfirmacao: emailConfirmacao || null } })
-    .catch(() => ({ response: undefined, error: undefined }));
-  if (!response?.ok) return falha(error, { emailConfirmacao }, { senha: "senhaExclusao" });
+  const { data, response, error } = await api
+    .POST("/v1/eu/exclusao", { body: { senha: senha || null } })
+    .catch(() => ({ data: undefined, response: undefined, error: undefined }));
+  if (!response?.ok) return falha(error, undefined, { senha: "senhaExclusao" });
+  if (data?.confirmacaoPorEmail) {
+    return { tipo: "sucesso", mensagem: "Enviamos um link de confirmação para o seu e-mail. A conta só é excluída quando você abrir o link, que vale por 3 horas." };
+  }
 
   await limparSessao();
   redirect("/conta-excluida");

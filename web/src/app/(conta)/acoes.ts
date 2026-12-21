@@ -182,3 +182,14 @@ export async function confirmarNovoEmail(_: EstadoFormulario, dados: FormData): 
   if (!response.ok) return falha(error, undefined, response.status);
   return { tipo: "sucesso", mensagem: "Pronto: este é o novo e-mail da sua conta. Use-o para entrar daqui em diante." };
 }
+
+/** Conclui a exclusão pedida sem senha. Se este navegador ainda tiver a sessão, ela sai junto. */
+export async function confirmarExclusao(_: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const api = await apiDaRequisicao();
+  const { error, response } = await api.POST("/v1/auth/exclusao/confirmar", {
+    body: { usuarioId: texto(dados, "u"), token: texto(dados, "t") },
+  });
+  if (!response.ok) return falha(error, undefined, response.status);
+  await limparSessao();
+  redirect("/conta-excluida");
+}

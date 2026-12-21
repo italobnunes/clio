@@ -627,7 +627,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Exclui a conta: bloqueia e encerra as sessões na hora; os dados são apagados em segundo plano, com aviso por e-mail. Confirma com a senha ou, sem senha, com o e-mail da conta digitado. */
+        /** Exclui a conta. Com senha, a senha confirma: bloqueia e encerra as sessões na hora, e os dados são apagados em segundo plano, com aviso por e-mail. Sem senha, só envia um link de confirmação ao e-mail da conta (confirmacaoPorEmail = true). */
         post: operations["ExcluirConta"];
         delete?: never;
         options?: never;
@@ -646,6 +646,23 @@ export interface paths {
         put?: never;
         /** Conclui a troca de e-mail pelo link enviado ao novo endereço. */
         post: operations["ConfirmarNovoEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/exclusao/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Conclui a exclusão pedida sem senha, pelo link enviado ao e-mail da conta. */
+        post: operations["ConfirmarExclusao"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1000,6 +1017,11 @@ export interface components {
             anoAtual: number | string;
             acervos: components["schemas"]["TotalAcervoResposta"][];
         };
+        ConfirmarExclusaoRequisicao: {
+            /** Format: uuid */
+            usuarioId: string;
+            token: string;
+        };
         ConfirmarNovoEmailRequisicao: {
             /** Format: uuid */
             usuarioId: string;
@@ -1111,7 +1133,9 @@ export interface components {
         };
         ExcluirContaRequisicao: {
             senha: null | string;
-            emailConfirmacao: null | string;
+        };
+        ExclusaoResposta: {
+            confirmacaoPorEmail: boolean;
         };
         ExportacaoResposta: {
             /** Format: uuid */
@@ -2740,7 +2764,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["ExclusaoResposta"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -2763,6 +2789,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConfirmarNovoEmailRequisicao"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ConfirmarExclusao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmarExclusaoRequisicao"];
             };
         };
         responses: {

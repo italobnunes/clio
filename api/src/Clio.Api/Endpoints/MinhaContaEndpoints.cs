@@ -145,7 +145,7 @@ internal static class MinhaContaEndpoints
         .WithName("BaixarExportacao")
         .WithSummary("O ZIP da exportação, se for da conta, estiver pronto e não tiver expirado.");
 
-        eu.MapPost("/exclusao", async Task<Results<Accepted, ValidationProblem, UnauthorizedHttpResult>> (
+        eu.MapPost("/exclusao", async Task<Results<Accepted<ExclusaoResposta>, ValidationProblem, UnauthorizedHttpResult>> (
             ExcluirContaRequisicao r, ClaimsPrincipal principal, ServicoExclusao servico, CancellationToken ct) =>
         {
             if (UsuarioId(principal) is not { } id)
@@ -153,27 +153,36 @@ internal static class MinhaContaEndpoints
                 return TypedResults.Unauthorized();
             }
 
-            var resultado = await servico.PedirAsync(id, r.Senha, r.EmailConfirmacao, ct);
-            return resultado.Sucesso ? TypedResults.Accepted((string?)null) : Invalido(resultado);
+            var resultado = await servico.PedirAsync(id, r.Senha, ct);
+            return resultado.Sucesso
+                ? TypedResults.Accepted((string?)null, new ExclusaoResposta(resultado.ConfirmacaoPorEmail))
+                : TypedResults.ValidationProblem(resultado.Erros!, title: "Confira os dados informados.");
         })
         .WithName("ExcluirConta")
-        .WithSummary("Exclui a conta: bloqueia e encerra as sessões na hora; os dados são apagados em segundo plano, com aviso por e-mail. " +
-            "Confirma com a senha ou, sem senha, com o e-mail da conta digitado.");
+        .WithSummary("Exclui a conta. Com senha, a senha confirma: bloqueia e encerra as sessões na hora, e os dados são apagados em segundo plano, " +
+            "com aviso por e-mail. Sem senha, só envia um link de confirmação ao e-mail da conta (confirmacaoPorEmail = true).");
 
-        v1.MapGroup("/auth").WithTags("Autenticação").RequireRateLimiting(AutenticacaoEndpoints.PoliticaLimite)
-            .MapPost("/email/confirmar", async Task<Results<NoContent, ProblemHttpResult>> (
-                ConfirmarNovoEmailRequisicao r, ServicoConta servico, CancellationToken ct) =>
-                await servico.ConfirmarTrocaEmailAsync(r.UsuarioId, r.NovoEmail, r.Token, ct)
-                    ? TypedResults.NoContent()
-                    : TypedResults.Problem(
-                        title: "Este link é inválido, expirou ou já foi usado.",
-                        statusCode: StatusCodes.Status400BadRequest,
-                        extensions: new Dictionary<string, object?> { ["codigo"] = "link_invalido" }))
-            .WithName("ConfirmarNovoEmail")
-            .WithSummary("Conclui a troca de e-mail pelo link enviado ao novo endereço.");
+        var auth = v1.MapGroup("/auth").WithTags("Autenticação").RequireRateLimiting(AutenticacaoEndpoints.PoliticaLimite);
+
+        auth.MapPost("/email/confirmar", async Task<Results<NoContent, ProblemHttpResult>> (
+            ConfirmarNovoEmailRequisicao r, ServicoConta servico, CancellationToken ct) =>
+            await servico.ConfirmarTrocaEmailAsync(r.UsuarioId, r.NovoEmail, r.Token, ct) ? TypedResults.NoContent() : LinkInvalido())
+        .WithName("ConfirmarNovoEmail")
+        .WithSummary("Conclui a troca de e-mail pelo link enviado ao novo endereço.");
+
+        auth.MapPost("/exclusao/confirmar", async Task<Results<NoContent, ProblemHttpResult>> (
+            ConfirmarExclusaoRequisicao r, ServicoExclusao servico, CancellationToken ct) =>
+            await servico.ConfirmarAsync(r.UsuarioId, r.Token, ct) ? TypedResults.NoContent() : LinkInvalido())
+        .WithName("ConfirmarExclusao")
+        .WithSummary("Conclui a exclusão pedida sem senha, pelo link enviado ao e-mail da conta.");
 
         return v1;
     }
+
+    private static ProblemHttpResult LinkInvalido() => TypedResults.Problem(
+        title: "Este link é inválido, expirou ou já foi usado.",
+        statusCode: StatusCodes.Status400BadRequest,
+        extensions: new Dictionary<string, object?> { ["codigo"] = "link_invalido" });
 
     private static ValidationProblem Invalido(ResultadoConta resultado) =>
         TypedResults.ValidationProblem(resultado.Erros ?? new Dictionary<string, string[]>(), title: "Confira os dados informados.");
@@ -200,7 +209,11 @@ internal sealed record ConfirmarNovoEmailRequisicao(Guid UsuarioId, string NovoE
 
 internal sealed record VincularGoogleRequisicao(string IdToken);
 
-internal sealed record ExcluirContaRequisicao(string? Senha, string? EmailConfirmacao);
+internal sealed record ExcluirContaRequisicao(string? Senha);
+
+internal sealed record ExclusaoResposta(bool ConfirmacaoPorEmail);
+
+internal sealed record ConfirmarExclusaoRequisicao(Guid UsuarioId, string Token);
 
 internal sealed record ExportacaoResposta(Guid Id, DateTimeOffset PedidaEm, bool Pronta, DateTimeOffset? ExpiraEm, int? Tamanho)
 {

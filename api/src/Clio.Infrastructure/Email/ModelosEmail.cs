@@ -77,6 +77,15 @@ public static class ModelosEmail
         link,
         "Se você não pediu isso, troque sua senha: alguém pode ter acessado sua conta.");
 
+    public static EmailMensagem ConfirmarExclusao(string para, string nome, string link) => Montar(
+        para,
+        "Confirme a exclusão da sua conta do Clio",
+        $"Olá, {nome}.",
+        "Você pediu para excluir sua conta do Clio. Ao confirmar, você sai de todos os aparelhos e seus dados pessoais são apagados: biblioteca, ciclos, anotações, metas, avatar e preferências. Não dá para desfazer. O link vale por 3 horas.",
+        "Confirmar exclusão",
+        link,
+        "Se você não pediu isso, ignore esta mensagem: sua conta continua como está.");
+
     public static EmailMensagem ContaExcluida(string para, string nome) => Montar(
         para,
         "Sua conta do Clio foi excluída",

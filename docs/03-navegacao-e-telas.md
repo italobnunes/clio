@@ -77,7 +77,7 @@ Capa, descrição, autor, itens com nota de curadoria, contador "você concluiu 
 ### 2.9 Configurações ★
 Conta (e-mail, senha, logins vinculados) · Perfil · Privacidade (toggles por seção, rankings) · Spoilers (§3 de [04](04-dominio-e-regras.md)) · Meta anual · Tema (claro/escuro/sistema) · Notificações (por tipo e canal) · Usuários bloqueados · Importar dados · Exportar dados · Excluir conta.
 
-*Na fase 1 (entrega 1.12):* Perfil (nome de exibição e fuso horário; o avatar fica na tela de Perfil) · Conta (trocar e-mail com confirmação no novo endereço e aviso no antigo; trocar ou criar senha, encerrando as outras sessões; vincular e desvincular o Google) · Aparência · Leitura (spoilers) · Meta anual · Seus dados (exportar) · Excluir conta (diálogo que pede a senha ou, sem senha, o e-mail digitado). O link de troca de e-mail abre em `/confirmar-novo-email`, que não exige sessão.
+*Na fase 1 (entrega 1.12):* Perfil (nome de exibição e fuso horário; o avatar fica na tela de Perfil) · Conta (trocar e-mail com confirmação no novo endereço e aviso no antigo; trocar ou criar senha, encerrando as outras sessões; vincular e desvincular o Google) · Aparência · Leitura (spoilers) · Meta anual · Seus dados (exportar) · Excluir conta (diálogo que pede a senha; sem senha, envia um link de confirmação ao e-mail da conta). Os links de troca de e-mail e de confirmação da exclusão abrem em `/confirmar-novo-email` e `/confirmar-exclusao`, que não exigem sessão.
 
 ### 2.10 Onboarding ★ (L2)
 1. Criar conta (com a declaração de idade: 16 anos ou mais).

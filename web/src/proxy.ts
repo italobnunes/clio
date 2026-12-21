@@ -16,6 +16,7 @@ const ROTAS_PUBLICAS = [
   "/redefinir-senha",
   "/confirmar-email",
   "/confirmar-novo-email",
+  "/confirmar-exclusao",
   "/conta-excluida",
   "/termos",
   "/privacidade",

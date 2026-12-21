@@ -98,9 +98,13 @@ export function ExportarDados({ ultima }: { ultima: ResumoExportacao | null }) {
   );
 }
 
-/** Excluir conta: confirma num diálogo, com a senha ou (sem senha) o e-mail digitado. */
+/**
+ * Excluir conta: confirma num diálogo. Com senha, a senha confirma e a exclusão começa na hora. Sem
+ * senha, o pedido manda um link de confirmação ao e-mail da conta; nada muda até abri-lo.
+ */
 export function ExcluirConta({ temSenha, email }: { temSenha: boolean; email: string }) {
   const [estado, acao] = useActionState(excluirConta, {});
+  const linkEnviado = estado.tipo === "sucesso";
   return (
     <div className="flex flex-col gap-3">
       <p className="text-sm text-text-secondary">
@@ -118,30 +122,26 @@ export function ExcluirConta({ temSenha, email }: { temSenha: boolean; email: st
             <DialogHeader>
               <DialogTitle>Excluir a conta?</DialogTitle>
               <DialogDescription>
-                Você sai de todos os aparelhos agora, e os dados são apagados em seguida. Obras que você cadastrou e que já foram
-                aprovadas continuam no catálogo, sem o seu nome. Um e-mail confirma quando terminar.
+                Você sai de todos os aparelhos, e os dados são apagados em seguida. Obras que você cadastrou e que já foram aprovadas
+                continuam no catálogo, sem o seu nome. Um e-mail confirma quando terminar.
               </DialogDescription>
             </DialogHeader>
             {temSenha ? (
               <Campo nome="senhaExclusao" rotulo="Sua senha" tipo="password" estado={estado} autoComplete="current-password" />
-            ) : (
-              <Campo
-                nome="emailConfirmacao"
-                rotulo="Digite o e-mail da conta para confirmar"
-                tipo="email"
-                estado={estado}
-                autoComplete="off"
-                dica={email}
-              />
+            ) : linkEnviado ? null : (
+              <p className="text-sm text-text-secondary">
+                Sua conta não tem senha, então a confirmação vai por e-mail: vamos enviar um link para{" "}
+                <strong className="font-medium text-text break-all">{email}</strong>, e a conta só é excluída quando você abri-lo.
+              </p>
             )}
             <Aviso estado={estado} />
             <DialogFooter>
               <DialogClose asChild>
                 <Button type="button" variant="outline">
-                  Cancelar
+                  {linkEnviado ? "Fechar" : "Cancelar"}
                 </Button>
               </DialogClose>
-              <BotaoExcluir />
+              {linkEnviado ? null : <BotaoExcluir porEmail={!temSenha} />}
             </DialogFooter>
           </form>
         </DialogContent>
@@ -150,11 +150,12 @@ export function ExcluirConta({ temSenha, email }: { temSenha: boolean; email: st
   );
 }
 
-function BotaoExcluir() {
+function BotaoExcluir({ porEmail }: { porEmail: boolean }) {
   const { pending } = useFormStatus();
+  const texto = porEmail ? (pending ? "Enviando…" : "Enviar link de confirmação") : pending ? "Excluindo…" : "Excluir para sempre";
   return (
     <Button type="submit" variant="destructive" disabled={pending} aria-disabled={pending}>
-      {pending ? "Excluindo…" : "Excluir para sempre"}
+      {texto}
     </Button>
   );
 }

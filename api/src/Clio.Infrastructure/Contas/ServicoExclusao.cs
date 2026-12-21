@@ -9,6 +9,7 @@ using Clio.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Clio.Infrastructure.Contas;
 
@@ -24,6 +25,7 @@ public sealed partial class ServicoExclusao(
     IArmazenamento armazenamento,
     IFilaJobs fila,
     IEnviadorEmail email,
+    IOptions<OpcoesAutenticacao> opcoes,
     ILogger<ServicoExclusao> logger)
 {
     /// <summary>Marca da conta que pediu exclusão: bloqueada até o fim dos tempos.</summary>
@@ -31,36 +33,69 @@ public sealed partial class ServicoExclusao(
 
     public static bool EmExclusao(Usuario usuario) => usuario.LockoutEnd >= BloqueioExclusao;
 
+    /// <summary>Propósito do token do link de confirmação (provedor padrão do Identity, 3 horas).</summary>
+    private const string PropositoToken = "ExcluirConta";
+
     /// <summary>
-    /// Confirma quem pede: a senha, ou, para quem não tem senha (link ou Google), o e-mail da conta
-    /// digitado. Devolve o erro, ou nulo.
+    /// Pede a exclusão. Com senha, a senha confirma e a exclusão começa na hora. Sem senha (link ou
+    /// Google), uma sessão aberta não basta: vai um link de confirmação para o e-mail da conta, o
+    /// mesmo fator que a pessoa usa para entrar.
     /// </summary>
-    public async Task<ResultadoConta> PedirAsync(Guid usuarioId, string? senha, string? emailConfirmacao, CancellationToken ct)
+    public async Task<ResultadoExclusao> PedirAsync(Guid usuarioId, string? senha, CancellationToken ct)
     {
         var usuario = await usuarios.FindByIdAsync(usuarioId.ToString());
         if (usuario is null)
         {
-            return ResultadoConta.Erro("usuario", "Conta não encontrada.");
+            return ResultadoExclusao.Erro("usuario", "Conta não encontrada.");
         }
 
         if (await usuarios.HasPasswordAsync(usuario))
         {
             if (!await usuarios.CheckPasswordAsync(usuario, senha ?? ""))
             {
-                return ResultadoConta.Erro("senha", "Senha incorreta.");
+                return ResultadoExclusao.Erro("senha", "Senha incorreta.");
             }
-        }
-        else if (!string.Equals((emailConfirmacao ?? "").Trim(), usuario.Email, StringComparison.OrdinalIgnoreCase))
-        {
-            return ResultadoConta.Erro("emailConfirmacao", "Digite o e-mail da conta para confirmar.");
+
+            await IniciarAsync(usuario, ct);
+            return new ResultadoExclusao(null, ConfirmacaoPorEmail: false);
         }
 
+        var token = await usuarios.GenerateUserTokenAsync(usuario, TokenOptions.DefaultProvider, PropositoToken);
+        var link = $"{opcoes.Value.UrlWeb.TrimEnd('/')}/confirmar-exclusao?u={usuario.Id}&t={CodificacaoToken.Codificar(token)}";
+        var nome = await db.Perfis.Where(p => p.UsuarioId == usuarioId).Select(p => p.NomeExibicao).SingleOrDefaultAsync(ct) ?? "";
+        await email.EnviarAsync(ModelosEmail.ConfirmarExclusao(usuario.Email!, nome, link), ct);
+        return new ResultadoExclusao(null, ConfirmacaoPorEmail: true);
+    }
+
+    /// <summary>
+    /// Conclui o pedido feito sem senha, pelo link do e-mail. Abrir o link de novo, com a conta já
+    /// em exclusão, não muda nada.
+    /// </summary>
+    public async Task<bool> ConfirmarAsync(Guid usuarioId, string? tokenCodificado, CancellationToken ct)
+    {
+        var usuario = await usuarios.FindByIdAsync(usuarioId.ToString());
+        var token = CodificacaoToken.Decodificar(tokenCodificado);
+        if (usuario is null || token is null
+            || !await usuarios.VerifyUserTokenAsync(usuario, TokenOptions.DefaultProvider, PropositoToken, token))
+        {
+            return false;
+        }
+
+        if (!EmExclusao(usuario))
+        {
+            await IniciarAsync(usuario, ct);
+        }
+
+        return true;
+    }
+
+    private async Task IniciarAsync(Usuario usuario, CancellationToken ct)
+    {
         // Bloqueio permanente até o job apagar a conta: nenhum login (senha, link ou Google) entra.
         await usuarios.SetLockoutEnabledAsync(usuario, true);
         await usuarios.SetLockoutEndDateAsync(usuario, BloqueioExclusao);
         await tokens.RevogarTodasAsync(usuario.Id, ct);
         fila.Enfileirar<ServicoExclusao>(s => s.ExcluirAsync(usuario.Id, CancellationToken.None));
-        return ResultadoConta.Ok();
     }
 
     /// <summary>
@@ -120,4 +155,13 @@ public sealed partial class ServicoExclusao(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Conta {UsuarioId} excluída, mas o e-mail de despedida falhou.")]
     private static partial void LogFalhaAviso(ILogger logger, Exception ex, Guid usuarioId);
+}
+
+/// <summary>Resultado do pedido de exclusão: o erro, ou se a confirmação foi por e-mail.</summary>
+public sealed record ResultadoExclusao(IReadOnlyDictionary<string, string[]>? Erros, bool ConfirmacaoPorEmail)
+{
+    public bool Sucesso => Erros is null;
+
+    public static ResultadoExclusao Erro(string campo, string mensagem) =>
+        new(new Dictionary<string, string[]> { [campo] = [mensagem] }, false);
 }
