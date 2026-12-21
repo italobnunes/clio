@@ -62,6 +62,9 @@ Ao marcar como Concluído, abre-se uma sequência que pode ser pulada:
 | Filme | opcional: minuto (hh:mm) | O caminho principal é **"Assisti"** com um toque (M6). O progresso por minuto fica para quem parou no meio. |
 - Toda atualização gera uma **entrada de histórico** (valor e delta numa unidade normalizada: páginas, índice do episódio ou minutos), que alimenta o gráfico de ritmo, a Coroa da Constância e o heatmap.
 - Atualizar o progresso de um item `desejado` move ele automaticamente para `em_curso`.
+- *Implementado na 1.5:* o progresso é sempre a **posição absoluta** (página, %, minuto ou índice do episódio), nunca um incremento; o delta é calculado no servidor. Atualizar algo `em_pausa` ou `abandonado` também o retoma. O mesmo valor no mesmo modo não gera entrada no histórico. O delta fica nulo quando a unidade muda sem conversão possível (por exemplo, páginas para minutos, ou % sem total de páginas). Sem total conhecido, o teto é 100.000.
+- **Em dia (séries):** concluir uma série `em_andamento` ou em `hiato` no modo episódios marca o ciclo como em dia desde a data de conclusão. Se sair episódio novo, a página oferece o próximo; marcá-lo reabre **o mesmo ciclo** (volta a `em_curso`), e chegar de novo ao fim oferece "Ficar em dia". Série finalizada e concluída não fica "em dia", só concluída.
+- Uma obra concluída não recebe progresso, exceto a série em dia com episódio novo. Reler ou reassistir começa um ciclo novo, que herda o modo e o total de páginas da edição.
 
 ## 3. Bloqueador de spoiler
 

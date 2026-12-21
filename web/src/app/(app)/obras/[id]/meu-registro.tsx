@@ -9,21 +9,27 @@ import {
   formatarMomento,
   hojeIso,
   nomeCiclo,
+  numero,
   verbosDo,
   type DataAproximada,
   type PrecisaoData,
   type Registro,
+  type ModoProgresso,
   type StatusRegistro,
+  type TemporadaSimples,
   type Verbos,
 } from "@/lib/biblioteca";
-import type { TipoObra } from "@/lib/obras";
+import type { SituacaoPublicacao, TipoObra } from "@/lib/obras";
 import {
   adicionarABiblioteca,
+  atualizarProgresso,
   consumirDeNovo,
   mudarStatus,
   removerDaBiblioteca,
   type ResultadoBiblioteca,
 } from "./acoes";
+import { GraficoRitmo } from "./grafico-ritmo";
+import { PainelProgresso, type AcoesProgresso } from "./progresso";
 
 type Painel =
   | { tipo: "concluir"; novo: boolean }
@@ -35,7 +41,19 @@ type Painel =
  * transições que a API anuncia e ver os ciclos. Cada intenção leva uma Idempotency-Key, que
  * se mantém nas novas tentativas até a API responder de forma definitiva.
  */
-export function MeuRegistro({ obraId, tipo, inicial }: { obraId: string; tipo: TipoObra; inicial: Registro | null }) {
+export function MeuRegistro({
+  obraId,
+  tipo,
+  temporadas,
+  situacao,
+  inicial,
+}: {
+  obraId: string;
+  tipo: TipoObra;
+  temporadas: TemporadaSimples[];
+  situacao: SituacaoPublicacao | null;
+  inicial: Registro | null;
+}) {
   const verbos = verbosDo(tipo);
   const [registro, setRegistro] = useState(inicial);
   const [painel, setPainel] = useState<Painel | null>(null);
@@ -98,6 +116,10 @@ export function MeuRegistro({ obraId, tipo, inicial }: { obraId: string; tipo: T
   const remover = (r: Registro) =>
     executar(`${r.id}:remover`, (chave) => removerDaBiblioteca(obraId, r.id, chave), "Obra tirada da biblioteca.");
 
+  const progredir = (r: Registro, valor: number, modo: ModoProgresso | null, totalPaginas: number | null, aviso: string) =>
+    executar(`${r.id}:${r.atualizadoEm}:progresso:${valor}:${modo}:${totalPaginas}`,
+      (chave) => atualizarProgresso(obraId, r.id, valor, modo, totalPaginas, chave), aviso);
+
   return (
     <section aria-labelledby={idTitulo} className="flex max-w-prose flex-col gap-4 rounded-md border border-border bg-surface p-4 sm:p-5">
       <h2 id={idTitulo} ref={tituloRef} tabIndex={-1} className="wordmark text-base text-text outline-none">
@@ -140,10 +162,14 @@ export function MeuRegistro({ obraId, tipo, inicial }: { obraId: string; tipo: T
       ) : (
         <ComRegistro
           registro={registro}
+          tipo={tipo}
+          temporadas={temporadas}
+          situacao={situacao}
           verbos={verbos}
           painel={painel}
           pendente={pendente}
           setPainel={definirPainel}
+          onProgredir={(valor, modo, total, aviso) => progredir(registro, valor, modo, total, aviso)}
           onMudar={(para, data, motivo) => mudar(registro, para, data, motivo)}
           onDeNovo={() => deNovo(registro)}
           onRemover={() => remover(registro)}
@@ -155,6 +181,10 @@ export function MeuRegistro({ obraId, tipo, inicial }: { obraId: string; tipo: T
 
 function ComRegistro({
   registro,
+  tipo,
+  temporadas,
+  situacao,
+  onProgredir,
   verbos,
   painel,
   pendente,
@@ -164,6 +194,10 @@ function ComRegistro({
   onRemover,
 }: {
   registro: Registro;
+  tipo: TipoObra;
+  temporadas: TemporadaSimples[];
+  situacao: SituacaoPublicacao | null;
+  onProgredir: AcoesProgresso["onAtualizar"];
   verbos: Verbos;
   painel: Painel | null;
   pendente: boolean;
@@ -173,7 +207,14 @@ function ComRegistro({
   onRemover: () => void;
 }) {
   const atual = registro.ciclos[0];
-  const principal = acaoPrincipal(registro);
+  // Em séries e filmes o botão dourado é o do progresso ("Assisti…"); não disputa com as transições.
+  const principal = tipo !== "livro" && registro.status !== "concluido" ? "" : acaoPrincipal(registro);
+  const acoesProgresso: AcoesProgresso = {
+    pendente,
+    onAtualizar: onProgredir,
+    onConcluirHoje: () => onMudar("concluido"),
+    onAbrirConcluir: () => setPainel({ tipo: "concluir", novo: false }),
+  };
 
   const botoes: { chave: string; rotulo: string; acao: () => void }[] = registro.transicoesPermitidas.map((para) => {
     switch (para) {
@@ -233,18 +274,22 @@ function ComRegistro({
           onCancelar={() => setPainel(null)}
         />
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {botoes.map((b) => (
-            <Button key={b.chave} variant={b.chave === principal ? "default" : "outline"} disabled={pendente} onClick={b.acao}>
-              {b.rotulo}
+        <>
+          <PainelProgresso registro={registro} tipo={tipo} temporadas={temporadas} situacao={situacao} acoes={acoesProgresso} />
+          <div className="flex flex-wrap gap-2">
+            {botoes.map((b) => (
+              <Button key={b.chave} variant={b.chave === principal ? "default" : "outline"} disabled={pendente} onClick={b.acao}>
+                {b.rotulo}
+              </Button>
+            ))}
+            <Button variant="ghost" disabled={pendente} onClick={() => setPainel({ tipo: "remover" })} className="sm:ml-auto">
+              Tirar da biblioteca
             </Button>
-          ))}
-          <Button variant="ghost" disabled={pendente} onClick={() => setPainel({ tipo: "remover" })} className="sm:ml-auto">
-            Tirar da biblioteca
-          </Button>
-        </div>
+          </div>
+        </>
       )}
 
+      <GraficoRitmo pontos={registro.ritmo} modo={registro.progresso.modo} total={numero(registro.progresso.total)} />
       <Historico registro={registro} verbos={verbos} />
     </>
   );

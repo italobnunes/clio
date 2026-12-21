@@ -1,3 +1,4 @@
+using Clio.Domain.Acervos;
 using System.Security.Claims;
 using Clio.Domain.Biblioteca;
 using Clio.Infrastructure.Biblioteca;
@@ -19,7 +20,7 @@ internal static class RegistrosEndpoints
             }
 
             var registro = await servico.ObterPorObraAsync(obraId, usuarioId, ct);
-            return registro is null ? TypedResults.NotFound() : TypedResults.Ok(RegistroResposta.De(registro));
+            return registro is null ? TypedResults.NotFound() : TypedResults.Ok(RegistroResposta.De(registro.Registro, registro.Obra));
         })
         .RequireAuthorization()
         .WithTags("Biblioteca")
@@ -44,7 +45,7 @@ internal static class RegistrosEndpoints
             var resultado = await servico.CriarAsync(requisicao.ObraId, requisicao.Status, Data(requisicao.Data).Valor, usuarioId, ct);
             return resultado switch
             {
-                ResultadoRegistro.Ok ok => TypedResults.Created($"/v1/registros/{ok.Registro.Id}", RegistroResposta.De(ok.Registro)),
+                ResultadoRegistro.Ok ok => TypedResults.Created($"/v1/registros/{ok.Registro.Id}", RegistroResposta.De(ok.Registro, ok.Obra)),
                 ResultadoRegistro.NaoEncontrado => TypedResults.NotFound(),
                 ResultadoRegistro.JaExiste j => TypedResults.Problem(
                     title: "Esta obra já está na sua biblioteca.",
@@ -93,7 +94,7 @@ internal static class RegistrosEndpoints
 
             return await servico.ConsumirDeNovoAsync(id, Data(requisicao.Data).Valor, usuarioId, ct) switch
             {
-                ResultadoRegistro.Ok ok => TypedResults.Created($"/v1/registros/{ok.Registro.Id}", RegistroResposta.De(ok.Registro)),
+                ResultadoRegistro.Ok ok => TypedResults.Created($"/v1/registros/{ok.Registro.Id}", RegistroResposta.De(ok.Registro, ok.Obra)),
                 ResultadoRegistro.NaoEncontrado => TypedResults.NotFound(),
                 ResultadoRegistro.Recusado { Falha: FalhaRegistro.DadoInvalido d } => Invalido(d),
             ResultadoRegistro.Recusado { Falha: FalhaRegistro.TransicaoInvalida t } => Transicao(t),
@@ -103,6 +104,20 @@ internal static class RegistrosEndpoints
         .ComIdempotencia()
         .WithName("ConsumirDeNovo")
         .WithSummary("Ler ou assistir de novo: abre um novo ciclo em curso numa obra concluída, sem mexer nos anteriores.");
+
+        registros.MapPost("/{id:guid}/progresso", async Task<Results<Ok<RegistroResposta>, ValidationProblem, ProblemHttpResult, NotFound, UnauthorizedHttpResult>> (
+            Guid id, ProgressoRequisicao requisicao, ClaimsPrincipal principal, ServicoRegistros servico, CancellationToken ct) =>
+        {
+            if (UsuarioId(principal) is not { } usuarioId)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            return Responder(await servico.AtualizarProgressoAsync(id, requisicao.Valor, requisicao.Modo, requisicao.TotalPaginas, usuarioId, ct));
+        })
+        .ComIdempotencia()
+        .WithName("AtualizarProgresso")
+        .WithSummary("Nova posição no ciclo atual (valor absoluto, na unidade do modo). Põe em curso o que estava desejado, pausado ou abandonado e reabre série em dia com novidade.");
 
         registros.MapDelete("/{id:guid}", async Task<Results<NoContent, NotFound, UnauthorizedHttpResult>> (
             Guid id, ClaimsPrincipal principal, ServicoRegistros servico, CancellationToken ct) =>
@@ -124,7 +139,7 @@ internal static class RegistrosEndpoints
     private static Results<Ok<RegistroResposta>, ValidationProblem, ProblemHttpResult, NotFound, UnauthorizedHttpResult> Responder(ResultadoRegistro resultado) =>
         resultado switch
         {
-            ResultadoRegistro.Ok ok => TypedResults.Ok(RegistroResposta.De(ok.Registro)),
+            ResultadoRegistro.Ok ok => TypedResults.Ok(RegistroResposta.De(ok.Registro, ok.Obra)),
             ResultadoRegistro.NaoEncontrado => TypedResults.NotFound(),
             ResultadoRegistro.Recusado { Falha: FalhaRegistro.DadoInvalido d } => Invalido(d),
             ResultadoRegistro.Recusado { Falha: FalhaRegistro.TransicaoInvalida t } => Transicao(t),
@@ -184,6 +199,57 @@ internal sealed record CicloResposta(
 
 internal sealed record EventoStatusResposta(StatusRegistro? De, StatusRegistro Para, DateTimeOffset Em, int Ciclo);
 
+internal sealed record ProgressoRequisicao(int Valor, ModoProgresso? Modo, int? TotalPaginas);
+
+/// <summary>Episódio como temporada e número ("T2 E07").</summary>
+internal sealed record EpisodioResposta(int Temporada, int Episodio);
+
+/// <summary>
+/// Progresso do ciclo atual (docs/04 §2). <c>Total</c> é nulo quando não se sabe onde termina
+/// (ex.: livro sem número de páginas). Em séries, <c>Ultimo</c> é o último episódio visto e
+/// <c>Proximo</c>, o seguinte (nulo ao chegar ao fim do que foi lançado).
+/// </summary>
+internal sealed record ProgressoResposta(
+    ModoProgresso Modo,
+    IReadOnlyList<ModoProgresso> ModosDisponiveis,
+    int Valor,
+    int? Total,
+    int? TotalPaginasEdicao,
+    bool PodeAtualizar,
+    bool ChegouAoFim,
+    bool EmDia,
+    DateOnly? EmDiaDesde,
+    bool NovidadeDisponivel,
+    EpisodioResposta? Ultimo,
+    EpisodioResposta? Proximo)
+{
+    public static ProgressoResposta De(Registro r, ObraProgresso obra)
+    {
+        var ciclo = r.CicloAtual;
+        var total = obra.Total(ciclo.ModoProgresso, ciclo.TotalPersonalizado);
+        var serie = ciclo.ModoProgresso == ModoProgresso.Episodios;
+        return new(
+            ciclo.ModoProgresso,
+            obra.ModosDisponiveis,
+            ciclo.ProgressoAtual,
+            total,
+            ciclo.TotalPersonalizado,
+            r.PodeAtualizarProgresso(obra),
+            r.Status != StatusRegistro.Concluido && total > 0 && ciclo.ProgressoAtual >= total,
+            r.EstaEmDia(obra),
+            ciclo.EmDiaDesde,
+            r.TemNovidade(obra),
+            serie ? Episodio(obra.Posicao(ciclo.ProgressoAtual)) : null,
+            serie ? Episodio(obra.Posicao(ciclo.ProgressoAtual + 1)) : null);
+    }
+
+    private static EpisodioResposta? Episodio((int Temporada, int Episodio)? posicao) =>
+        posicao is { } p ? new(p.Temporada, p.Episodio) : null;
+}
+
+/// <summary>Um ponto do gráfico de ritmo: quando, onde parou e quanto andou (unidade normalizada).</summary>
+internal sealed record PontoRitmoResposta(DateTimeOffset Em, ModoProgresso Modo, int Valor, int? Delta);
+
 internal sealed record RegistroResposta(
     Guid Id,
     Guid ObraId,
@@ -192,19 +258,27 @@ internal sealed record RegistroResposta(
     DateTimeOffset AtualizadoEm,
     IReadOnlyList<StatusRegistro> TransicoesPermitidas,
     bool PodeConsumirDeNovo,
+    ProgressoResposta Progresso,
+    IReadOnlyList<PontoRitmoResposta> Ritmo,
     IReadOnlyList<CicloResposta> Ciclos,
     IReadOnlyList<EventoStatusResposta> Eventos)
 {
-    /// <summary>Ciclos do mais recente para o mais antigo; os anteriores ao atual estão concluídos.</summary>
-    public static RegistroResposta De(Registro r)
+    /// <summary>
+    /// Ciclos do mais recente para o mais antigo; os anteriores ao atual estão concluídos.
+    /// O ritmo é do ciclo atual, em ordem cronológica.
+    /// </summary>
+    public static RegistroResposta De(Registro r, ObraProgresso obra)
     {
-        var atual = r.CicloAtual.Numero;
+        var atual = r.CicloAtual;
         var numeros = r.Ciclos.ToDictionary(c => c.Id, c => c.Numero);
         return new(
             r.Id, r.ObraId, r.Status, r.CriadoEm, r.AtualizadoEm,
             r.TransicoesPermitidas, r.PodeConsumirDeNovo,
+            ProgressoResposta.De(r, obra),
+            [.. r.Progresso.Where(h => h.CicloId == atual.Id).OrderBy(h => h.Em).ThenBy(h => h.Id)
+                .Select(h => new PontoRitmoResposta(h.Em, h.Modo, h.Valor, h.Delta))],
             [.. r.Ciclos.OrderByDescending(c => c.Numero).Select(c => new CicloResposta(
-                c.Id, c.Numero, c.Numero == atual ? r.Status : StatusRegistro.Concluido,
+                c.Id, c.Numero, c.Numero == atual.Numero ? r.Status : StatusRegistro.Concluido,
                 DataResposta.De(c.Inicio), DataResposta.De(c.Fim), c.MotivoAbandono))],
             [.. r.Eventos.OrderByDescending(e => e.Em).ThenByDescending(e => e.Id)
                 .Select(e => new EventoStatusResposta(e.De, e.Para, e.Em, numeros[e.CicloId]))]);

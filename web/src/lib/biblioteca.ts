@@ -105,3 +105,104 @@ export function descreverCiclo(ciclo: Ciclo): string {
       return inicio ? `começou em ${inicio}` : "não chegou a começar";
   }
 }
+
+export type Progresso = components["schemas"]["ProgressoResposta"];
+export type PontoRitmo = components["schemas"]["PontoRitmoResposta"];
+export type ModoProgresso = components["schemas"]["ModoProgresso"];
+export type Episodio = components["schemas"]["EpisodioResposta"];
+/** Temporadas da obra, para "+1 episódio" e "temporada inteira". */
+export type TemporadaSimples = { numero: number; totalEpisodios: number };
+
+export const ROTULO_MODO: Record<ModoProgresso, string> = {
+  paginas: "Páginas",
+  percentual: "%",
+  minutos: "Minutos",
+  episodios: "Episódios",
+};
+
+/** A API serializa inteiros como número (e aceita texto). */
+export function numero(valor: number | string | null | undefined): number | null {
+  if (valor === null || valor === undefined || valor === "") return null;
+  const n = Number(valor);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 65 → "1 h 05"; 47 → "47 min". */
+export function formatarMinutos(minutos: number): string {
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  return h === 0 ? `${m} min` : `${h} h ${String(m).padStart(2, "0")}`;
+}
+
+export function formatarEpisodio(e: Episodio): string {
+  return `T${String(e.temporada)} E${String(e.episodio).padStart(2, "0")}`;
+}
+
+/** Valor de um ponto na unidade do modo: "p. 140", "75%", "1 h 05", "ep. 7". */
+export function formatarValor(modo: ModoProgresso, valor: number, curto = false): string {
+  switch (modo) {
+    case "paginas":
+      return `p. ${valor.toLocaleString("pt-BR")}`;
+    case "percentual":
+      return `${valor}%`;
+    case "minutos":
+      return formatarMinutos(valor);
+    default:
+      if (curto) return `${valor} ep.`;
+      return `${valor} ${valor === 1 ? "episódio" : "episódios"}`;
+  }
+}
+
+/** Uma linha sobre onde a pessoa está: "p. 140 de 200", "T2 E07 · 12 de 18 episódios"… */
+export function descreverProgresso(p: Progresso): string {
+  const valor = numero(p.valor) ?? 0;
+  const total = numero(p.total);
+  switch (p.modo) {
+    case "episodios": {
+      const visto = p.ultimo ? `Viu até ${formatarEpisodio(p.ultimo)}` : "Nenhum episódio visto";
+      return total ? `${visto} · ${valor} de ${total} episódios` : visto;
+    }
+    case "minutos":
+      return total ? `${formatarMinutos(valor)} de ${formatarMinutos(total)}` : `${formatarMinutos(valor)} ouvidos`;
+    case "percentual":
+      return `${valor}%`;
+    default:
+      return total ? `p. ${valor.toLocaleString("pt-BR")} de ${total.toLocaleString("pt-BR")}` : `p. ${valor.toLocaleString("pt-BR")}`;
+  }
+}
+
+/** Fração concluída (0–1), quando o total é conhecido. */
+export function fracao(p: Progresso): number | null {
+  const total = numero(p.total);
+  if (!total) return null;
+  return Math.min(1, (numero(p.valor) ?? 0) / total);
+}
+
+/** Número absoluto do último episódio da temporada (T1 com 8 → 8; T2 com 10 → 18). */
+export function fimDaTemporada(temporadas: TemporadaSimples[], numeroTemporada: number): number {
+  let soma = 0;
+  for (const t of temporadas) {
+    soma += t.totalEpisodios;
+    if (t.numero === numeroTemporada) return soma;
+  }
+  return soma;
+}
+
+/** T2 E03 → número absoluto do episódio. */
+export function episodioAbsoluto(temporadas: TemporadaSimples[], numeroTemporada: number, episodio: number): number {
+  let antes = 0;
+  for (const t of temporadas) {
+    if (t.numero === numeroTemporada) return antes + episodio;
+    antes += t.totalEpisodios;
+  }
+  return antes;
+}
+
+/** "1:05", "65" ou "1h05" → 65 minutos. Nulo se não der para ler. */
+export function lerMinutos(texto: string): number | null {
+  const t = texto.trim().toLowerCase().replace(/\s/g, "");
+  const hm = /^(\d{1,3})(?::|h)(\d{1,2})?(?:min)?$/.exec(t);
+  if (hm) return Number(hm[1]) * 60 + Number(hm[2] ?? 0);
+  const m = /^(\d{1,5})(?:min)?$/.exec(t);
+  return m ? Number(m[1]) : null;
+}

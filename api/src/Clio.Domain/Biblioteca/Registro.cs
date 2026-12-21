@@ -1,3 +1,5 @@
+using Clio.Domain.Acervos;
+
 namespace Clio.Domain.Biblioteca;
 
 /// <summary>Por que uma operação no registro foi recusada.</summary>
@@ -12,7 +14,8 @@ public abstract record FalhaRegistro
 
 /// <summary>
 /// Relação de um usuário com uma obra (docs/04 §1). O status reflete o ciclo mais recente;
-/// cada leitura ou assistida é um <see cref="Ciclo"/> e toda mudança gera um <see cref="EventoStatus"/>.
+/// cada leitura ou assistida é um <see cref="Ciclo"/>, toda mudança gera um <see cref="EventoStatus"/>
+/// e toda atualização de progresso um <see cref="HistoricoProgresso"/>.
 /// </summary>
 public sealed class Registro
 {
@@ -24,7 +27,8 @@ public sealed class Registro
 
     /// <summary>
     /// Transições de docs/04 §1.3. "Ler de novo" (concluído → novo ciclo em curso) não está aqui:
-    /// é <see cref="ConsumirDeNovo"/>, porque abre outro ciclo em vez de mudar o atual.
+    /// é <see cref="ConsumirDeNovo"/>, porque abre outro ciclo em vez de mudar o atual. A reabertura
+    /// de uma série "em dia" com novidade também não: acontece ao atualizar o progresso (D4).
     /// </summary>
     private static readonly Dictionary<StatusRegistro, StatusRegistro[]> Transicoes = new()
     {
@@ -37,6 +41,7 @@ public sealed class Registro
 
     private readonly List<Ciclo> _ciclos = [];
     private readonly List<EventoStatus> _eventos = [];
+    private readonly List<HistoricoProgresso> _progresso = [];
 
     private Registro() { } // EF Core
 
@@ -49,6 +54,7 @@ public sealed class Registro
 
     public IReadOnlyList<Ciclo> Ciclos => _ciclos;
     public IReadOnlyList<EventoStatus> Eventos => _eventos;
+    public IReadOnlyList<HistoricoProgresso> Progresso => _progresso;
 
     public Ciclo CicloAtual => _ciclos.MaxBy(c => c.Numero)
         ?? throw new InvalidOperationException("Registro sem ciclo.");
@@ -59,11 +65,30 @@ public sealed class Registro
     public bool PodeConsumirDeNovo => Status == StatusRegistro.Concluido;
 
     /// <summary>
+    /// Série em andamento vista até o último episódio lançado (D4): concluída, com a marca "em dia".
+    /// A marca some quando a série é finalizada.
+    /// </summary>
+    public bool EstaEmDia(ObraProgresso obra) =>
+        Status == StatusRegistro.Concluido && CicloAtual.EmDiaDesde is not null && obra.EmAndamento;
+
+    /// <summary>Em dia, mas já saiu episódio depois do que foi visto: dá para reabrir no mesmo ciclo.</summary>
+    public bool TemNovidade(ObraProgresso obra) =>
+        EstaEmDia(obra) && obra.TotalEpisodios > CicloAtual.ProgressoAtual;
+
+    /// <summary>
+    /// Dá para atualizar o progresso fora de um ciclo concluído (ou de uma série em dia com novidade).
+    /// Obras sem total conhecido de episódios não têm progresso por episódio.
+    /// </summary>
+    public bool PodeAtualizarProgresso(ObraProgresso obra) =>
+        (Status != StatusRegistro.Concluido || TemNovidade(obra))
+        && !(CicloAtual.ModoProgresso == ModoProgresso.Episodios && obra.TotalEpisodios == 0);
+
+    /// <summary>
     /// Põe a obra na biblioteca. Em curso começa o 1º ciclo em <paramref name="data"/> (ou hoje);
     /// concluído registra um consumo passado, com data de término aproximada (ou hoje).
     /// </summary>
     public static FalhaRegistro? Criar(
-        Guid usuarioId, Guid obraId, StatusRegistro status, DataAproximada? data,
+        Guid usuarioId, Guid obraId, ObraProgresso obra, StatusRegistro status, DataAproximada? data,
         DateOnly hoje, DateTimeOffset agora, out Registro? registro)
     {
         registro = null;
@@ -92,14 +117,14 @@ public sealed class Registro
             AtualizadoEm = agora,
         };
 
-        var ciclo = Ciclo.Novo(novo.Id, 1);
+        var ciclo = Ciclo.Novo(novo.Id, 1, obra.ModoPadrao, null);
         if (status == StatusRegistro.EmCurso)
         {
             ciclo.Iniciar(data ?? DataAproximada.Dia(hoje));
         }
         else if (status == StatusRegistro.Concluido)
         {
-            ciclo.Concluir(data ?? DataAproximada.Dia(hoje));
+            ciclo.Concluir(data ?? DataAproximada.Dia(hoje), obra);
         }
 
         novo._ciclos.Add(ciclo);
@@ -112,7 +137,8 @@ public sealed class Registro
     /// Muda o status do ciclo atual. <paramref name="data"/> vale para começar (início) e concluir
     /// (término); <paramref name="motivo"/> só para abandonar. Retomar um abandono mantém o ciclo.
     /// </summary>
-    public FalhaRegistro? MudarStatus(StatusRegistro para, DataAproximada? data, string? motivo, DateOnly hoje, DateTimeOffset agora)
+    public FalhaRegistro? MudarStatus(
+        ObraProgresso obra, StatusRegistro para, DataAproximada? data, string? motivo, DateOnly hoje, DateTimeOffset agora)
     {
         if (!Transicoes[Status].Contains(para))
         {
@@ -159,16 +185,14 @@ public sealed class Registro
                     return new FalhaRegistro.DadoInvalido("data", "O término não pode vir antes do início.");
                 }
 
-                ciclo.Concluir(fim);
+                ciclo.Concluir(fim, obra);
                 break;
             case StatusRegistro.Abandonado:
                 ciclo.Abandonar(motivo);
                 break;
         }
 
-        _eventos.Add(EventoStatus.Novo(Id, ciclo.Id, Status, para, agora));
-        Status = para;
-        AtualizadoEm = agora;
+        Mudar(ciclo, para, agora);
         return null;
     }
 
@@ -192,14 +216,113 @@ public sealed class Registro
             return new FalhaRegistro.DadoInvalido("data", "O novo ciclo não pode começar antes do término do anterior.");
         }
 
-        var ciclo = Ciclo.Novo(Id, anterior.Numero + 1);
+        // A releitura costuma ser na mesma edição e no mesmo formato.
+        var ciclo = Ciclo.Novo(Id, anterior.Numero + 1, anterior.ModoProgresso, anterior.TotalPersonalizado);
         ciclo.Iniciar(inicio);
         _ciclos.Add(ciclo);
-        _eventos.Add(EventoStatus.Novo(Id, ciclo.Id, Status, StatusRegistro.EmCurso, agora));
-        Status = StatusRegistro.EmCurso;
+        Mudar(ciclo, StatusRegistro.EmCurso, agora);
+        return null;
+    }
+
+    /// <summary>
+    /// Nova posição no ciclo atual (docs/04 §2), na unidade de <paramref name="modo"/> (ou do modo atual).
+    /// Livros podem ajustar o total de páginas da edição. Atualizar algo desejado, pausado ou
+    /// abandonado o põe em curso; numa série em dia com novidade, reabre o mesmo ciclo (D4).
+    /// </summary>
+    public FalhaRegistro? AtualizarProgresso(
+        ObraProgresso obra, int valor, ModoProgresso? modo, int? totalPaginas, DateOnly hoje, DateTimeOffset agora)
+    {
+        var ciclo = CicloAtual;
+        if (Status == StatusRegistro.Concluido && !TemNovidade(obra))
+        {
+            return new FalhaRegistro.TransicaoInvalida(Status, StatusRegistro.EmCurso);
+        }
+
+        var novoModo = modo ?? ciclo.ModoProgresso;
+        if (!obra.ModosDisponiveis.Contains(novoModo))
+        {
+            return new FalhaRegistro.DadoInvalido("modo", "Esse modo de progresso não vale para este acervo.");
+        }
+
+        if (totalPaginas is not null)
+        {
+            if (obra.Tipo != TipoObra.Livro)
+            {
+                return new FalhaRegistro.DadoInvalido("totalPaginas", "Só livros têm total de páginas.");
+            }
+
+            if (totalPaginas is < 1 or > ObraProgresso.ValorMaximo)
+            {
+                return new FalhaRegistro.DadoInvalido("totalPaginas", $"O total de páginas vai de 1 a {ObraProgresso.ValorMaximo}.");
+            }
+        }
+
+        var totalEdicao = totalPaginas ?? ciclo.TotalPersonalizado;
+        var total = obra.Total(novoModo, totalEdicao);
+        if (novoModo == ModoProgresso.Episodios && total is 0)
+        {
+            return new FalhaRegistro.DadoInvalido("valor", "Cadastre as temporadas da série para acompanhar os episódios.");
+        }
+
+        if (valor < 0 || valor > (total ?? ObraProgresso.ValorMaximo))
+        {
+            return new FalhaRegistro.DadoInvalido("valor", $"O progresso vai de 0 a {total ?? ObraProgresso.ValorMaximo}.");
+        }
+
+        if (Status == StatusRegistro.Concluido && valor <= ciclo.ProgressoAtual)
+        {
+            // Em dia com novidade: só reabre andando para frente.
+            return new FalhaRegistro.TransicaoInvalida(Status, StatusRegistro.EmCurso);
+        }
+
+        var antes = Normalizado(obra, ciclo.ModoProgresso, ciclo.ProgressoAtual, ciclo.TotalPersonalizado);
+        var mudou = valor != ciclo.ProgressoAtual || novoModo != ciclo.ModoProgresso;
+        ciclo.DefinirProgresso(novoModo, valor, totalEdicao);
+        var depois = Normalizado(obra, novoModo, valor, totalEdicao);
+
+        if (mudou)
+        {
+            var delta = antes.Unidade == depois.Unidade && antes.Valor is { } a && depois.Valor is { } d ? d - a : (int?)null;
+            _progresso.Add(HistoricoProgresso.Novo(Id, ciclo.Id, agora, novoModo, valor, delta));
+        }
+
+        if (Status != StatusRegistro.EmCurso)
+        {
+            if (ciclo.Inicio is null)
+            {
+                ciclo.Iniciar(DataAproximada.Dia(hoje));
+            }
+
+            if (Status == StatusRegistro.Concluido)
+            {
+                ciclo.Reabrir(); // novidade numa série em dia: o mesmo ciclo volta a correr
+            }
+
+            ciclo.Retomar();
+            Mudar(ciclo, StatusRegistro.EmCurso, agora);
+        }
+
         AtualizadoEm = agora;
         return null;
     }
+
+    private void Mudar(Ciclo ciclo, StatusRegistro para, DateTimeOffset agora)
+    {
+        _eventos.Add(EventoStatus.Novo(Id, ciclo.Id, Status, para, agora));
+        Status = para;
+        AtualizadoEm = agora;
+    }
+
+    /// <summary>Progresso na unidade comum do acervo: páginas (também via %), minutos ou episódios.</summary>
+    private static (string Unidade, int? Valor) Normalizado(ObraProgresso obra, ModoProgresso modo, int valor, int? totalEdicao) => modo switch
+    {
+        ModoProgresso.Paginas => ("paginas", valor),
+        ModoProgresso.Percentual => ("paginas", obra.Total(ModoProgresso.Paginas, totalEdicao) is { } paginas
+            ? (int)Math.Round(valor * paginas / 100m, MidpointRounding.AwayFromZero)
+            : null),
+        ModoProgresso.Minutos => ("minutos", valor),
+        _ => ("episodios", valor),
+    };
 
     private static FalhaRegistro.DadoInvalido? ValidarData(DataAproximada? data, DateOnly hoje)
     {
@@ -243,18 +366,34 @@ public sealed class Ciclo
 
     public OrigemCiclo Origem { get; private set; }
 
+    public ModoProgresso ModoProgresso { get; private set; }
+
+    /// <summary>Posição atual na unidade do modo (página, %, minuto ou episódio de número absoluto).</summary>
+    public int ProgressoAtual { get; private set; }
+
+    /// <summary>Livros: páginas da edição deste ciclo, quando diferem da obra (L13).</summary>
+    public int? TotalPersonalizado { get; private set; }
+
+    /// <summary>
+    /// Séries em andamento: quando ficou em dia pela última vez (D4). Fica guardado ao reabrir por
+    /// novidade, porque as estatísticas contam a última vez que ficou em dia.
+    /// </summary>
+    public DateOnly? EmDiaDesde { get; private set; }
+
     public DataAproximada? Inicio =>
         InicioData is { } d && InicioPrecisao is { } p ? new DataAproximada(d, p) : null;
 
     public DataAproximada? Fim =>
         FimData is { } d && FimPrecisao is { } p ? new DataAproximada(d, p) : null;
 
-    internal static Ciclo Novo(Guid registroId, int numero) => new()
+    internal static Ciclo Novo(Guid registroId, int numero, ModoProgresso modo, int? totalPersonalizado) => new()
     {
         Id = Guid.CreateVersion7(),
         RegistroId = registroId,
         Numero = numero,
         Origem = OrigemCiclo.Manual,
+        ModoProgresso = modo,
+        TotalPersonalizado = totalPersonalizado,
     };
 
     internal void Iniciar(DataAproximada data)
@@ -265,14 +404,36 @@ public sealed class Ciclo
 
     internal void Retomar() => MotivoAbandono = null;
 
-    internal void Concluir(DataAproximada data)
+    /// <summary>
+    /// Concluir uma série que ainda está saindo é ficar em dia: a posição vai para o último episódio
+    /// lançado (sem entrada de histórico, porque a data pode ser antiga).
+    /// </summary>
+    internal void Concluir(DataAproximada data, ObraProgresso obra)
     {
         FimData = data.Data;
         FimPrecisao = data.Precisao;
         MotivoAbandono = null;
+        if (obra.EmAndamento && ModoProgresso == ModoProgresso.Episodios && obra.TotalEpisodios > 0)
+        {
+            EmDiaDesde = data.Data;
+            ProgressoAtual = obra.TotalEpisodios;
+        }
     }
 
     internal void Abandonar(string? motivo) => MotivoAbandono = motivo;
+
+    internal void Reabrir()
+    {
+        FimData = null;
+        FimPrecisao = null;
+    }
+
+    internal void DefinirProgresso(ModoProgresso modo, int valor, int? totalPersonalizado)
+    {
+        ModoProgresso = modo;
+        ProgressoAtual = valor;
+        TotalPersonalizado = totalPersonalizado;
+    }
 }
 
 /// <summary>Uma mudança de status, com data (L15). <see cref="De"/> é nulo na entrada na biblioteca.</summary>

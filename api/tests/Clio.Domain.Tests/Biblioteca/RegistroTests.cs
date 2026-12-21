@@ -1,4 +1,6 @@
+using Clio.Domain.Acervos;
 using Clio.Domain.Biblioteca;
+using Clio.Domain.Obras;
 
 namespace Clio.Domain.Tests.Biblioteca;
 
@@ -6,10 +8,11 @@ public sealed class RegistroTests
 {
     private static readonly DateOnly Hoje = new(2026, 12, 21);
     private static readonly DateTimeOffset Agora = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+    private static readonly ObraProgresso Livro = new(TipoObra.Livro, 300, null, [], null);
 
     private static Registro Novo(StatusRegistro status = StatusRegistro.Desejado, DataAproximada? data = null)
     {
-        Assert.Null(Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), status, data, Hoje, Agora, out var registro));
+        Assert.Null(Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), Livro, status, data, Hoje, Agora, out var registro));
         return registro!;
     }
 
@@ -19,7 +22,7 @@ public sealed class RegistroTests
         var registro = Novo(status == StatusRegistro.Desejado ? StatusRegistro.Desejado : StatusRegistro.EmCurso);
         if (status is StatusRegistro.EmPausa or StatusRegistro.Concluido or StatusRegistro.Abandonado)
         {
-            Assert.Null(registro.MudarStatus(status, null, null, Hoje, Agora));
+            Assert.Null(registro.MudarStatus(Livro, status, null, null, Hoje, Agora));
         }
 
         Assert.Equal(status, registro.Status);
@@ -65,7 +68,7 @@ public sealed class RegistroTests
         var eventos = registro.Eventos.Count;
         Assert.Equal(permitida, registro.TransicoesPermitidas.Contains(para)); // o que a API anuncia é o que aceita
 
-        var falha = registro.MudarStatus(para, null, null, Hoje, Agora);
+        var falha = registro.MudarStatus(Livro, para, null, null, Hoje, Agora);
 
         if (permitida)
         {
@@ -87,7 +90,7 @@ public sealed class RegistroTests
     [InlineData(StatusRegistro.Abandonado)]
     public void So_entra_na_biblioteca_como_desejado_em_curso_ou_concluido(StatusRegistro status)
     {
-        var falha = Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), status, null, Hoje, Agora, out var registro);
+        var falha = Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), Livro, status, null, Hoje, Agora, out var registro);
 
         Assert.Equal(new FalhaRegistro.TransicaoInvalida(null, status), falha);
         Assert.Null(registro);
@@ -123,7 +126,7 @@ public sealed class RegistroTests
     [Fact]
     public void Desejado_nao_tem_data()
     {
-        var falha = Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), StatusRegistro.Desejado, DataAproximada.Dia(Hoje), Hoje, Agora, out _);
+        var falha = Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), Livro, StatusRegistro.Desejado, DataAproximada.Dia(Hoje), Hoje, Agora, out _);
 
         Assert.IsType<FalhaRegistro.DadoInvalido>(falha);
     }
@@ -131,7 +134,7 @@ public sealed class RegistroTests
     [Fact]
     public void Data_no_futuro_e_recusada()
     {
-        var falha = Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), StatusRegistro.EmCurso, DataAproximada.Dia(Hoje.AddDays(1)), Hoje, Agora, out _);
+        var falha = Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), Livro, StatusRegistro.EmCurso, DataAproximada.Dia(Hoje.AddDays(1)), Hoje, Agora, out _);
 
         Assert.Equal("data", Assert.IsType<FalhaRegistro.DadoInvalido>(falha).Campo);
     }
@@ -139,7 +142,7 @@ public sealed class RegistroTests
     [Fact]
     public void Mes_corrente_nao_e_futuro()
     {
-        Assert.Null(Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), StatusRegistro.Concluido,
+        Assert.Null(Registro.Criar(Guid.NewGuid(), Guid.NewGuid(), Livro, StatusRegistro.Concluido,
             new DataAproximada(new DateOnly(2026, 12, 31), PrecisaoData.Mes), Hoje, Agora, out _));
     }
 
@@ -149,9 +152,9 @@ public sealed class RegistroTests
         var registro = Novo(StatusRegistro.EmCurso, DataAproximada.Dia(new DateOnly(2026, 3, 20)));
 
         Assert.IsType<FalhaRegistro.DadoInvalido>(
-            registro.MudarStatus(StatusRegistro.Concluido, DataAproximada.Dia(new DateOnly(2026, 3, 19)), null, Hoje, Agora));
+            registro.MudarStatus(Livro, StatusRegistro.Concluido, DataAproximada.Dia(new DateOnly(2026, 3, 19)), null, Hoje, Agora));
         Assert.Null(
-            registro.MudarStatus(StatusRegistro.Concluido, new DataAproximada(new DateOnly(2026, 3, 1), PrecisaoData.Mes), null, Hoje, Agora));
+            registro.MudarStatus(Livro, StatusRegistro.Concluido, new DataAproximada(new DateOnly(2026, 3, 1), PrecisaoData.Mes), null, Hoje, Agora));
     }
 
     [Fact]
@@ -159,7 +162,7 @@ public sealed class RegistroTests
     {
         var registro = Em(StatusRegistro.EmCurso);
 
-        var falha = registro.MudarStatus(StatusRegistro.EmPausa, DataAproximada.Dia(Hoje), null, Hoje, Agora);
+        var falha = registro.MudarStatus(Livro, StatusRegistro.EmPausa, DataAproximada.Dia(Hoje), null, Hoje, Agora);
 
         Assert.Equal("data", Assert.IsType<FalhaRegistro.DadoInvalido>(falha).Campo);
     }
@@ -172,10 +175,10 @@ public sealed class RegistroTests
         var registro = Em(StatusRegistro.EmCurso);
         var ciclo = registro.CicloAtual;
 
-        Assert.Null(registro.MudarStatus(StatusRegistro.Abandonado, null, "  Arrastado demais  ", Hoje, Agora));
+        Assert.Null(registro.MudarStatus(Livro, StatusRegistro.Abandonado, null, "  Arrastado demais  ", Hoje, Agora));
         Assert.Equal("Arrastado demais", ciclo.MotivoAbandono);
 
-        Assert.Null(registro.MudarStatus(StatusRegistro.EmCurso, null, null, Hoje, Agora));
+        Assert.Null(registro.MudarStatus(Livro, StatusRegistro.EmCurso, null, null, Hoje, Agora));
         Assert.Same(ciclo, registro.CicloAtual);
         Assert.Null(ciclo.MotivoAbandono);
         Assert.Single(registro.Ciclos);
@@ -186,18 +189,18 @@ public sealed class RegistroTests
     {
         var registro = Em(StatusRegistro.EmCurso);
 
-        Assert.IsType<FalhaRegistro.DadoInvalido>(registro.MudarStatus(StatusRegistro.EmPausa, null, "cansei", Hoje, Agora));
+        Assert.IsType<FalhaRegistro.DadoInvalido>(registro.MudarStatus(Livro, StatusRegistro.EmPausa, null, "cansei", Hoje, Agora));
         Assert.IsType<FalhaRegistro.DadoInvalido>(
-            registro.MudarStatus(StatusRegistro.Abandonado, null, new string('x', Registro.MotivoMaximo + 1), Hoje, Agora));
+            registro.MudarStatus(Livro, StatusRegistro.Abandonado, null, new string('x', Registro.MotivoMaximo + 1), Hoje, Agora));
     }
 
     [Fact]
     public void Retomar_um_abandono_que_nunca_comecou_marca_o_inicio()
     {
         var registro = Em(StatusRegistro.Desejado);
-        Assert.Null(registro.MudarStatus(StatusRegistro.Abandonado, null, null, Hoje, Agora));
+        Assert.Null(registro.MudarStatus(Livro, StatusRegistro.Abandonado, null, null, Hoje, Agora));
 
-        Assert.Null(registro.MudarStatus(StatusRegistro.EmCurso, null, null, Hoje, Agora));
+        Assert.Null(registro.MudarStatus(Livro, StatusRegistro.EmCurso, null, null, Hoje, Agora));
 
         Assert.Equal(DataAproximada.Dia(Hoje), registro.CicloAtual.Inicio);
     }

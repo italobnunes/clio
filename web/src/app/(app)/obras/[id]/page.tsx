@@ -130,7 +130,14 @@ function CabecalhoObra({ obra, registro }: { obra: ObraDetalhe; registro: Regist
           Não foi possível carregar o seu registro desta obra agora. Recarregue a página em instantes.
         </p>
       ) : (
-        <MeuRegistro key={registro?.atualizadoEm ?? "sem-registro"} obraId={obra.id} tipo={obra.tipo} inicial={registro} />
+        <MeuRegistro
+          key={registro?.atualizadoEm ?? "sem-registro"}
+          obraId={obra.id}
+          tipo={obra.tipo}
+          temporadas={obra.temporadas.map((t) => ({ numero: inteiro(t.numero) ?? 0, totalEpisodios: inteiro(t.totalEpisodios) ?? 0 }))}
+          situacao={obra.situacaoPublicacao ?? null}
+          inicial={registro}
+        />
       )}
 
       {obra.sinopse && (

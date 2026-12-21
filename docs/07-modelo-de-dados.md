@@ -40,6 +40,7 @@
 *Implementado na 1.4 (tabelas `registros`, `ciclos`, `eventos_status`):* datas guardadas no 1º dia do período, com a precisão ao lado (`inicio_data` + `inicio_precisao`, idem `fim`). `de` é nulo no evento de entrada na biblioteca. Todo registro tem ao menos um ciclo, criado já na entrada (um `desejado` tem o 1º ciclo sem datas). Ciclos anteriores ao atual estão sempre concluídos. Nota, favorito, progresso e onde consumiu entram nas entregas seguintes.
 
 **historico_progresso** ✎: ciclo_id, em, valor, delta (unidade normalizada).
+*Implementado na 1.5:* tabela `historico_progresso` com `registro_id`, `ciclo_id`, `em`, `modo`, `valor` (posição absoluta no modo da época) e `delta` (páginas, minutos ou episódios; nulo quando não dá para converter), com índices em `(ciclo_id, em)` e `(registro_id, em)`. Em `ciclos` entram `modo_progresso`, `progresso_atual`, `total_personalizado` e `em_dia_desde`; a migração preenche o modo dos ciclos que já existiam pelo tipo da obra.
 
 **tag_consumo** ★: id, nome, usuario_id (null = tag padrão do sistema). *Exemplos: Netflix, cinema, físico, audiolivro.*
 

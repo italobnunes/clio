@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { apiDaRequisicao, type ProblemaDaApi } from "@/lib/api/client";
-import type { DataAproximada, Registro, StatusRegistro } from "@/lib/biblioteca";
+import type { DataAproximada, ModoProgresso, Registro, StatusRegistro } from "@/lib/biblioteca";
 
 /**
  * Resultado das ações da biblioteca na página da obra. Em caso de conflito (o registro mudou
@@ -64,6 +64,24 @@ export async function consumirDeNovo(
   const api = await apiDaRequisicao();
   const resposta = await api
     .POST("/v1/registros/{id}/ciclos", { params: { path: { id: registroId }, header: cabecalho(chave) }, body: { data } })
+    .catch(() => null);
+  return tratar(resposta, obraId);
+}
+
+export async function atualizarProgresso(
+  obraId: string,
+  registroId: string,
+  valor: number,
+  modo: ModoProgresso | null,
+  totalPaginas: number | null,
+  chave: string,
+): Promise<ResultadoBiblioteca> {
+  const api = await apiDaRequisicao();
+  const resposta = await api
+    .POST("/v1/registros/{id}/progresso", {
+      params: { path: { id: registroId }, header: cabecalho(chave) },
+      body: { valor, modo, totalPaginas },
+    })
     .catch(() => null);
   return tratar(resposta, obraId);
 }

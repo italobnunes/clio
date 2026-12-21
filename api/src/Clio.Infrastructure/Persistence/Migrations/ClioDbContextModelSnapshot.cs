@@ -31,6 +31,10 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateOnly?>("EmDiaDesde")
+                        .HasColumnType("date")
+                        .HasColumnName("em_dia_desde");
+
                     b.Property<DateOnly?>("FimData")
                         .HasColumnType("date")
                         .HasColumnName("fim_data");
@@ -49,6 +53,12 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("inicio_precisao");
 
+                    b.Property<string>("ModoProgresso")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("modo_progresso");
+
                     b.Property<string>("MotivoAbandono")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -64,9 +74,17 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("origem");
 
+                    b.Property<int>("ProgressoAtual")
+                        .HasColumnType("integer")
+                        .HasColumnName("progresso_atual");
+
                     b.Property<Guid>("RegistroId")
                         .HasColumnType("uuid")
                         .HasColumnName("registro_id");
+
+                    b.Property<int?>("TotalPersonalizado")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_personalizado");
 
                     b.HasKey("Id")
                         .HasName("pk_ciclos");
@@ -117,6 +135,50 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_eventos_status_registro_id_em");
 
                     b.ToTable("eventos_status", (string)null);
+                });
+
+            modelBuilder.Entity("Clio.Domain.Biblioteca.HistoricoProgresso", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CicloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ciclo_id");
+
+                    b.Property<int?>("Delta")
+                        .HasColumnType("integer")
+                        .HasColumnName("delta");
+
+                    b.Property<DateTimeOffset>("Em")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("em");
+
+                    b.Property<string>("Modo")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("modo");
+
+                    b.Property<Guid>("RegistroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registro_id");
+
+                    b.Property<int>("Valor")
+                        .HasColumnType("integer")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_historico_progresso");
+
+                    b.HasIndex("CicloId", "Em")
+                        .HasDatabaseName("ix_historico_progresso_ciclo_id_em");
+
+                    b.HasIndex("RegistroId", "Em")
+                        .HasDatabaseName("ix_historico_progresso_registro_id_em");
+
+                    b.ToTable("historico_progresso", (string)null);
                 });
 
             modelBuilder.Entity("Clio.Domain.Biblioteca.Registro", b =>
@@ -923,6 +985,23 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_eventos_status_registro_registro_id");
                 });
 
+            modelBuilder.Entity("Clio.Domain.Biblioteca.HistoricoProgresso", b =>
+                {
+                    b.HasOne("Clio.Domain.Biblioteca.Ciclo", null)
+                        .WithMany()
+                        .HasForeignKey("CicloId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_historico_progresso_ciclos_ciclo_id");
+
+                    b.HasOne("Clio.Domain.Biblioteca.Registro", null)
+                        .WithMany("Progresso")
+                        .HasForeignKey("RegistroId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_historico_progresso_registro_registro_id");
+                });
+
             modelBuilder.Entity("Clio.Domain.Biblioteca.Registro", b =>
                 {
                     b.HasOne("Clio.Domain.Obras.Obra", null)
@@ -1181,6 +1260,8 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.Navigation("Ciclos");
 
                     b.Navigation("Eventos");
+
+                    b.Navigation("Progresso");
                 });
 #pragma warning restore 612, 618
         }

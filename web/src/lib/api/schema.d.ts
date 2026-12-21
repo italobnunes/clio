@@ -389,6 +389,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/registros/{id}/progresso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nova posição no ciclo atual (valor absoluto, na unidade do modo). Põe em curso o que estava desejado, pausado ou abandonado e reabre série em dia com novidade. */
+        post: operations["AtualizarProgresso"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/registros/{id}": {
         parameters: {
             query?: never;
@@ -486,6 +503,12 @@ export interface components {
             email: string;
             senha: string;
         };
+        EpisodioResposta: {
+            /** Format: int32 */
+            temporada: number | string;
+            /** Format: int32 */
+            episodio: number | string;
+        };
         EuResposta: {
             /** Format: uuid */
             id: string;
@@ -531,6 +554,8 @@ export interface components {
             fonte: components["schemas"]["FonteExterna"];
             valor: string;
         };
+        /** @enum {unknown} */
+        ModoProgresso: "paginas" | "percentual" | "minutos" | "episodios";
         NovoCicloRequisicao: {
             data: null | components["schemas"]["DataRequisicao"];
         };
@@ -586,6 +611,15 @@ export interface components {
         };
         /** @enum {unknown} */
         PapelCredito: "autor" | "tradutor" | "ilustrador" | "diretor" | "roteirista" | "criador" | "elenco";
+        PontoRitmoResposta: {
+            /** Format: date-time */
+            em: string;
+            modo: components["schemas"]["ModoProgresso"];
+            /** Format: int32 */
+            valor: number | string;
+            /** Format: int32 */
+            delta: null | number | string;
+        };
         /** @enum {unknown} */
         PrecisaoData: "dia" | "mes" | "ano";
         PreferenciasResposta: {
@@ -598,6 +632,31 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+        };
+        ProgressoRequisicao: {
+            /** Format: int32 */
+            valor: number | string;
+            modo: null | components["schemas"]["ModoProgresso"];
+            /** Format: int32 */
+            totalPaginas: null | number | string;
+        };
+        ProgressoResposta: {
+            modo: components["schemas"]["ModoProgresso"];
+            modosDisponiveis: components["schemas"]["ModoProgresso"][];
+            /** Format: int32 */
+            valor: number | string;
+            /** Format: int32 */
+            total: null | number | string;
+            /** Format: int32 */
+            totalPaginasEdicao: null | number | string;
+            podeAtualizar: boolean;
+            chegouAoFim: boolean;
+            emDia: boolean;
+            /** Format: date */
+            emDiaDesde: null | string;
+            novidadeDisponivel: boolean;
+            ultimo: null | components["schemas"]["EpisodioResposta"];
+            proximo: null | components["schemas"]["EpisodioResposta"];
         };
         ProvedoresResposta: {
             google: boolean;
@@ -620,6 +679,8 @@ export interface components {
             atualizadoEm: string;
             transicoesPermitidas: components["schemas"]["StatusRegistro"][];
             podeConsumirDeNovo: boolean;
+            progresso: components["schemas"]["ProgressoResposta"];
+            ritmo: components["schemas"]["PontoRitmoResposta"][];
             ciclos: components["schemas"]["CicloResposta"][];
             eventos: components["schemas"]["EventoStatusResposta"][];
         };
@@ -1503,6 +1564,69 @@ export interface operations {
         responses: {
             /** @description Created */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistroResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AtualizarProgresso: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgressoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
