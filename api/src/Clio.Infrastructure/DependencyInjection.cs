@@ -1,4 +1,6 @@
 using Clio.Infrastructure.Autenticacao;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Clio.Infrastructure.Email;
 using Clio.Infrastructure.Identity;
 using Clio.Infrastructure.Persistence;
@@ -29,7 +31,30 @@ public static class DependencyInjection
         services.AddEmail();
         services.AddImagens();
         services.AddCatalogos(configuration);
+        services.AddJobs(configuration, connectionString);
         return services;
+    }
+
+    /// <summary>
+    /// Hangfire com armazenamento no próprio Postgres (esquema "hangfire", T2). Com Jobs:Ativo
+    /// desligado (testes), nada do Hangfire é registrado e quem registra IFilaJobs é o teste.
+    /// </summary>
+    private static void AddJobs(this IServiceCollection services, IConfiguration configuration, string connectionString)
+    {
+        services.AddOptions<Jobs.OpcoesJobs>().BindConfiguration(Jobs.OpcoesJobs.Secao);
+        if (!configuration.GetValue($"{Jobs.OpcoesJobs.Secao}:Ativo", true))
+        {
+            return;
+        }
+
+        services.AddHangfire(c => c
+            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+            .UseSimpleAssemblyNameTypeSerializer()
+            .UseRecommendedSerializerSettings()
+            .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(connectionString), new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
+        services.AddHangfireServer(o => o.WorkerCount = 2);
+        services.AddScoped<Jobs.IFilaJobs, Jobs.FilaHangfire>();
+        services.AddHostedService<Jobs.AgendaJobsRecorrentes>();
     }
 
     private static void AddAutenticacao(this IServiceCollection services)
@@ -83,6 +108,9 @@ public static class DependencyInjection
         services.AddScoped<Biblioteca.ServicoAnotacoes>();
         services.AddScoped<Calendario>();
         services.AddScoped<Estatisticas.ServicoTempo>();
+        services.AddScoped<Contas.ServicoConta>();
+        services.AddScoped<Contas.ServicoExportacao>();
+        services.AddScoped<Contas.ServicoExclusao>();
         services.AddScoped<Idempotencia.ServicoIdempotencia>();
         services.AddSingleton<IValidadorTokenGoogle, ValidadorTokenGoogle>();
 

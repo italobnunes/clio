@@ -62,6 +62,7 @@ var v1 = app.MapGroup("/v1");
 v1.MapStatusEndpoints();
 v1.MapAutenticacaoEndpoints();
 v1.MapContaEndpoints();
+v1.MapMinhaContaEndpoints();
 v1.MapObrasEndpoints();
 v1.MapBuscaEndpoints();
 v1.MapRegistrosEndpoints();

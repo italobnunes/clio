@@ -787,6 +787,49 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.ToTable("sessoes_refresh", (string)null);
                 });
 
+            modelBuilder.Entity("Clio.Infrastructure.Contas.Exportacao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Arquivo")
+                        .HasColumnType("bytea")
+                        .HasColumnName("arquivo");
+
+                    b.Property<DateTimeOffset?>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_em");
+
+                    b.Property<DateTimeOffset>("PedidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pedida_em");
+
+                    b.Property<DateTimeOffset?>("ProntaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("pronta_em");
+
+                    b.Property<int?>("Tamanho")
+                        .HasColumnType("integer")
+                        .HasColumnName("tamanho");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exportacoes");
+
+                    b.HasIndex("ExpiraEm")
+                        .HasDatabaseName("ix_exportacoes_expira_em");
+
+                    b.HasIndex("UsuarioId", "PedidaEm")
+                        .HasDatabaseName("ix_exportacoes_usuario_id_pedida_em");
+
+                    b.ToTable("exportacoes", (string)null);
+                });
+
             modelBuilder.Entity("Clio.Infrastructure.Idempotencia.ChaveIdempotencia", b =>
                 {
                     b.Property<Guid>("UsuarioId")
@@ -1339,6 +1382,16 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_sessoes_refresh_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Clio.Infrastructure.Contas.Exportacao", b =>
+                {
+                    b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exportacoes_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("Clio.Infrastructure.Idempotencia.ChaveIdempotencia", b =>

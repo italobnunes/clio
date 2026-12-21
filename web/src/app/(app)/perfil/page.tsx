@@ -50,6 +50,9 @@ async function CartaoConta() {
         <div className="min-w-0">
           <p className="truncate font-literaria text-2xl text-text">{usuario.nomeExibicao}</p>
           <p className="truncate text-sm text-text-secondary">{usuario.email}</p>
+          <Link href="/configuracoes#perfil" className="text-xs text-accent-text underline-offset-4 hover:underline">
+            Editar nome e fuso horário
+          </Link>
         </div>
         <EditorAvatar temAvatar={usuario.avatar !== null} />
       </div>

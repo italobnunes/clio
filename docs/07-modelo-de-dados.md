@@ -67,6 +67,8 @@
 
 **bloqueio**: usuario_id, bloqueado_id.
 
+**exportacao** ★: id, usuario_id, pedida_em, pronta_em, expira_em, arquivo (ZIP), tamanho. Um pedido de exportação de dados (LGPD); expira em 7 dias e um job diário apaga os vencidos.
+
 ## Comunidade
 
 **forum** (categoria): id, slug, nome, descricao, icone, ordem.

@@ -87,6 +87,7 @@ public sealed class ChaveJwtTests
             builder.UseSetting("Armazenamento:ChaveAcesso", "chave");
             builder.UseSetting("Armazenamento:ChaveSecreta", "segredo");
             builder.UseSetting("Armazenamento:UrlPublica", "https://imagens.clio.example");
+            builder.UseSetting("Jobs:Ativo", "false"); // o servidor do Hangfire esperaria pelo banco, que aqui não existe
         }
     }
 }

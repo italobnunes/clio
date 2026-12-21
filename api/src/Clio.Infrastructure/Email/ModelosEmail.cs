@@ -41,10 +41,63 @@ public static class ModelosEmail
         link,
         "Se você não pediu isso, ignore esta mensagem: sua senha continua a mesma.");
 
+    public static EmailMensagem ConfirmarNovoEmail(string para, string nome, string link) => Montar(
+        para,
+        "Confirme seu novo e-mail no Clio",
+        $"Olá, {nome}!",
+        "Você pediu para usar este endereço na sua conta do Clio. Confirme para concluir a troca. O link vale por 3 horas.",
+        "Confirmar novo e-mail",
+        link,
+        "Se você não pediu isso, ignore esta mensagem: nada muda.");
+
+    public static EmailMensagem AvisoTrocaEmail(string para, string nome, string novoEmail, string linkRecuperar) => Montar(
+        para,
+        "Pedido de troca de e-mail no Clio",
+        $"Olá, {nome}!",
+        $"Recebemos um pedido para trocar o e-mail da sua conta para {novoEmail}. A troca só acontece quando o novo endereço for confirmado. Se não foi você, troque sua senha agora.",
+        "Trocar senha",
+        linkRecuperar,
+        "Este aviso é enviado sempre que alguém pede a troca do e-mail da conta.");
+
+    public static EmailMensagem EmailJaEmUso(string para, string linkEntrar) => Montar(
+        para,
+        "Este e-mail já tem uma conta no Clio",
+        "Olá!",
+        "Alguém tentou usar este endereço numa outra conta do Clio, mas ele já pertence a uma conta. Nada foi alterado.",
+        "Entrar no Clio",
+        linkEntrar,
+        "Se não foi você, pode ignorar esta mensagem.");
+
+    public static EmailMensagem ExportacaoPronta(string para, string nome, string link, int dias) => Montar(
+        para,
+        "Seus dados do Clio estão prontos",
+        $"Olá, {nome}!",
+        $"O arquivo com todos os seus dados (JSON e planilhas CSV) está pronto. Ele fica disponível por {dias} dias e só abre com você conectado.",
+        "Baixar meus dados",
+        link,
+        "Se você não pediu isso, troque sua senha: alguém pode ter acessado sua conta.");
+
+    public static EmailMensagem ContaExcluida(string para, string nome) => Montar(
+        para,
+        "Sua conta do Clio foi excluída",
+        $"Olá, {nome}.",
+        "Sua conta e os seus dados pessoais foram apagados do Clio: biblioteca, ciclos, anotações, metas, avatar e preferências. Obrigado por ter passado por aqui.",
+        null,
+        null,
+        "Esta é a última mensagem que você recebe do Clio.");
+
     private static EmailMensagem Montar(
-        string para, string assunto, string saudacao, string corpo, string textoBotao, string link, string rodape)
+        string para, string assunto, string saudacao, string corpo, string? textoBotao, string? link, string rodape)
     {
         static string h(string? valor) => WebUtility.HtmlEncode(valor) ?? "";
+        var botao = link is null
+            ? ""
+            : $"""
+              <tr><td style="padding-top:24px">
+                <a href="{h(link)}" style="display:inline-block;background:#C9A227;color:#161D3C;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:bold">{h(textoBotao)}</a>
+              </td></tr>
+              <tr><td style="padding-top:24px;font-size:12px;color:#46507A;word-break:break-all">Ou copie este endereço: {h(link)}</td></tr>
+              """;
         var html = $"""
             <!doctype html>
             <html lang="pt-BR">
@@ -55,10 +108,7 @@ public static class ModelosEmail
                     <tr><td style="font-family:Georgia,serif;letter-spacing:0.12em;font-size:22px;color:#7A6010">CLIO</td></tr>
                     <tr><td style="padding-top:24px;font-size:18px">{h(saudacao)}</td></tr>
                     <tr><td style="padding-top:12px;font-size:15px;line-height:1.5;color:#46507A">{h(corpo)}</td></tr>
-                    <tr><td style="padding-top:24px">
-                      <a href="{h(link)}" style="display:inline-block;background:#C9A227;color:#161D3C;text-decoration:none;padding:12px 20px;border-radius:6px;font-weight:bold">{h(textoBotao)}</a>
-                    </td></tr>
-                    <tr><td style="padding-top:24px;font-size:12px;color:#46507A;word-break:break-all">Ou copie este endereço: {h(link)}</td></tr>
+                    {botao}
                     <tr><td style="padding-top:16px;font-size:12px;color:#46507A">{h(rodape)}</td></tr>
                   </table>
                 </td></tr>
@@ -67,7 +117,9 @@ public static class ModelosEmail
             </html>
             """;
 
-        var texto = $"{saudacao}\n\n{corpo}\n\n{textoBotao}: {link}\n\n{rodape}\n";
+        var texto = link is null
+            ? $"{saudacao}\n\n{corpo}\n\n{rodape}\n"
+            : $"{saudacao}\n\n{corpo}\n\n{textoBotao}: {link}\n\n{rodape}\n";
         return new EmailMensagem(para, assunto, html, texto);
     }
 }

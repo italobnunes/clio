@@ -172,3 +172,13 @@ export async function sair() {
   await limparSessao();
   redirect("/entrar");
 }
+
+/** Conclui a troca de e-mail pelo link enviado ao novo endereço. Não exige sessão aberta. */
+export async function confirmarNovoEmail(_: EstadoFormulario, dados: FormData): Promise<EstadoFormulario> {
+  const api = await apiDaRequisicao();
+  const { error, response } = await api.POST("/v1/auth/email/confirmar", {
+    body: { usuarioId: texto(dados, "u"), novoEmail: texto(dados, "e"), token: texto(dados, "t") },
+  });
+  if (!response.ok) return falha(error, undefined, response.status);
+  return { tipo: "sucesso", mensagem: "Pronto: este é o novo e-mail da sua conta. Use-o para entrar daqui em diante." };
+}

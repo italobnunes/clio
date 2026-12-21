@@ -26,6 +26,9 @@ public sealed class ClioApiFactory : WebApplicationFactory<Program>, IAsyncLifet
     public GoogleFake Google { get; } = new();
     public ArmazenamentoFake Armazenamento { get; } = new();
 
+    /// <summary>Jobs enfileirados (exportação, exclusão), rodados pelo teste.</summary>
+    public FilaJobsFake Jobs => Services.GetRequiredService<FilaJobsFake>();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -42,6 +45,7 @@ public sealed class ClioApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("Armazenamento:ChaveAcesso", "teste");
         builder.UseSetting("Armazenamento:ChaveSecreta", "teste");
         builder.UseSetting("Armazenamento:UrlPublica", UrlImagens);
+        builder.UseSetting("Jobs:Ativo", "false"); // sem Hangfire: os testes rodam os jobs com Jobs.ExecutarAsync()
 
         builder.ConfigureTestServices(services =>
         {
@@ -51,6 +55,8 @@ public sealed class ClioApiFactory : WebApplicationFactory<Program>, IAsyncLifet
             services.AddSingleton<IValidadorTokenGoogle>(Google);
             services.RemoveAll<Clio.Infrastructure.Imagens.IArmazenamento>();
             services.AddSingleton<Clio.Infrastructure.Imagens.IArmazenamento>(Armazenamento);
+            services.AddSingleton<FilaJobsFake>();
+            services.AddSingleton<Clio.Infrastructure.Jobs.IFilaJobs>(s => s.GetRequiredService<FilaJobsFake>());
         });
     }
 

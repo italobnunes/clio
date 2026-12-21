@@ -50,6 +50,21 @@ public sealed class Perfil
         return anterior;
     }
 
+    /// <summary>Troca o nome de exibição (normalizado). Nome vazio é recusado.</summary>
+    public void DefinirNome(string nomeExibicao)
+    {
+        var nome = NormalizarNome(nomeExibicao);
+        if (nome.Length == 0)
+        {
+            throw new ArgumentException("Nome de exibição é obrigatório.", nameof(nomeExibicao));
+        }
+
+        NomeExibicao = nome;
+    }
+
+    /// <summary>Fuso IANA (ex.: America/Sao_Paulo). Quem chama valida se o fuso existe.</summary>
+    public void DefinirFuso(string fuso) => FusoHorario = fuso;
+
     /// <summary>Remove espaços extras e limita o tamanho.</summary>
     public static string NormalizarNome(string? nome)
     {

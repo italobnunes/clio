@@ -153,6 +153,9 @@ Visibilidade da anotação: privada (padrão) ou pública. Publicar uma anotaç�
 - Agregados anônimos (nota da comunidade, "em alta"): ver [D8]. Precisa estar na política de privacidade.
 - **Excluir conta:** apaga os dados pessoais. Posts do fórum ficam como "[usuário removido]" ou são apagados [D16].
 - **Exportar dados:** CSV e JSON com tudo do usuário (registros, ciclos, anotações, listas).
+- *Como ficou na fase 1 (entrega 1.12):*
+  - **Exportar:** um job monta um ZIP com `clio.json` (conta, perfil, preferências, registros com ciclos, eventos, progresso e anotações, metas e obras cadastradas) e as planilhas `registros.csv`, `ciclos.csv`, `anotacoes.csv` e `metas.csv` (UTF-8 com BOM, RFC 4180). O arquivo fica no banco (não no armazenamento de imagens, que é de leitura pública), vale 7 dias, só baixa com a mesma conta conectada e chega um aviso por e-mail. Um pedido ainda em preparo é reaproveitado.
+  - **Excluir:** confirma com a senha ou, para quem não tem senha, com o e-mail digitado. Na hora, a conta é bloqueada (nenhum login entra, nem redefinindo a senha) e todas as sessões são encerradas; logo em seguida um job apaga a biblioteca (com ciclos, eventos, progresso e anotações), as obras pendentes que só a pessoa cadastrou (com as capas), o avatar e os envios, e por fim o usuário (perfil, preferências, metas, sessões, exportações e logins vão em cascata). Obras já validadas ficam no catálogo, sem autoria. Um e-mail de despedida confirma. **Sem carência por enquanto:** a exclusão é imediata.
 
 ## 9. Notificações (L20)
 Tipos: resposta a tópico meu, menção, reação, lista salva, coroa desbloqueada, nova temporada de série que acompanho, decisão de moderação.

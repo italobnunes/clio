@@ -1,5 +1,6 @@
 import {
   Compass,
+  Download,
   Drama,
   Feather,
   Layers,
@@ -58,6 +59,7 @@ export const Icones = {
   grade: LayoutGrid,
   lista: List,
   pergaminho: ScrollText, // rolo desenrolado na vertical (Pergaminho do Tempo)
+  baixar: Download,
   clepsidra: Hourglass, // provisório: o desenho definitivo é uma clepsidra (relógio de água)
   // Acervos (docs/02, mapa de ícones)
   livro: Scroll, // rolo (Rolos de Pergaminho)

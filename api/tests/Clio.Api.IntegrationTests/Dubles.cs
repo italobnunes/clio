@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
 using Clio.Infrastructure.Autenticacao;
 using Clio.Infrastructure.Email;
 
@@ -102,5 +103,32 @@ public sealed class ArmazenamentoFake : Clio.Infrastructure.Imagens.IArmazenamen
         }
 
         return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Guarda os jobs enfileirados; o teste decide quando rodá-los (<see cref="ExecutarAsync"/>), cada um
+/// no seu escopo, como o Hangfire faria. Assim dá para ver o estado entre o pedido e o job.
+/// </summary>
+public sealed class FilaJobsFake(IServiceScopeFactory escopos) : Clio.Infrastructure.Jobs.IFilaJobs
+{
+    private readonly ConcurrentQueue<Func<IServiceProvider, Task>> _pendentes = new();
+
+    public int Pendentes => _pendentes.Count;
+
+    public void Enfileirar<T>(System.Linq.Expressions.Expression<Func<T, Task>> chamada)
+        where T : notnull
+    {
+        var compilada = chamada.Compile();
+        _pendentes.Enqueue(servicos => compilada(servicos.GetRequiredService<T>()));
+    }
+
+    public async Task ExecutarAsync()
+    {
+        while (_pendentes.TryDequeue(out var job))
+        {
+            await using var escopo = escopos.CreateAsyncScope();
+            await job(escopo.ServiceProvider);
+        }
     }
 }

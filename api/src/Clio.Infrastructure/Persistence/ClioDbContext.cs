@@ -18,6 +18,7 @@ public sealed class ClioDbContext(DbContextOptions<ClioDbContext> options)
     public DbSet<Pessoa> Pessoas => Set<Pessoa>();
     public DbSet<Genero> Generos => Set<Genero>();
     public DbSet<Clio.Domain.Estatisticas.Meta> Metas => Set<Clio.Domain.Estatisticas.Meta>();
+    public DbSet<Contas.Exportacao> Exportacoes => Set<Contas.Exportacao>();
     public DbSet<Clio.Domain.Biblioteca.Anotacao> Anotacoes => Set<Clio.Domain.Biblioteca.Anotacao>();
 
     protected override void OnModelCreating(ModelBuilder builder)

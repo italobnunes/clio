@@ -465,6 +465,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/eu/conta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** E-mail, se tem senha, logins vinculados, nome e fuso horário. */
+        get: operations["ObterConta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/perfil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Nome de exibição e fuso horário (IANA, ex.: America/Sao_Paulo). Campo nulo fica como está. */
+        put: operations["AtualizarPerfil"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Troca a senha (exige a atual) ou cria uma (contas só com link ou Google). Encerra as outras sessões e devolve tokens novos. */
+        put: operations["DefinirSenha"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Envia um link de confirmação ao novo e-mail e um aviso ao atual. Exige a senha, se a conta tiver uma. */
+        post: operations["SolicitarTrocaEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/logins/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Vincula uma conta Google (pelo idToken do Google Identity Services). */
+        post: operations["VincularGoogle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/logins/{provedor}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Desvincula um login externo. O acesso por link no e-mail continua valendo. */
+        delete: operations["DesvincularLogin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/exportacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pede o arquivo com todos os dados (ZIP com JSON e CSV). Fica pronto em segundo plano e chega um aviso por e-mail. */
+        post: operations["PedirExportacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/exportacoes/ultima": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O pedido de exportação mais recente (204 se nunca houve). */
+        get: operations["ObterUltimaExportacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/exportacoes/{id}/arquivo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O ZIP da exportação, se for da conta, estiver pronto e não tiver expirado. */
+        get: operations["BaixarExportacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/exclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exclui a conta: bloqueia e encerra as sessões na hora; os dados são apagados em segundo plano, com aviso por e-mail. Confirma com a senha ou, sem senha, com o e-mail da conta digitado. */
+        post: operations["ExcluirConta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/email/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Conclui a troca de e-mail pelo link enviado ao novo endereço. */
+        post: operations["ConfirmarNovoEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/obras": {
         parameters: {
             query?: never;
@@ -750,6 +937,10 @@ export interface components {
             modoSpoiler: components["schemas"]["ModoSpoiler"];
             anotacoes: components["schemas"]["AnotacaoResposta"][];
         };
+        AtualizarPerfilRequisicao: {
+            nomeExibicao: null | string;
+            fusoHorario: null | string;
+        };
         BibliotecaResposta: {
             itens: components["schemas"]["ItemBibliotecaResposta"][];
             /** Format: int32 */
@@ -809,10 +1000,24 @@ export interface components {
             anoAtual: number | string;
             acervos: components["schemas"]["TotalAcervoResposta"][];
         };
+        ConfirmarNovoEmailRequisicao: {
+            /** Format: uuid */
+            usuarioId: string;
+            novoEmail: string;
+            token: string;
+        };
         ContagemStatusResposta: {
             status: components["schemas"]["StatusRegistro"];
             /** Format: int32 */
             total: number | string;
+        };
+        ContaResposta: {
+            email: string;
+            temSenha: boolean;
+            logins: string[];
+            googleDisponivel: boolean;
+            nomeExibicao: string;
+            fusoHorario: string;
         };
         CreditoRequisicao: {
             nome: null | string;
@@ -836,6 +1041,10 @@ export interface components {
         DefinirMetaRequisicao: {
             /** Format: int32 */
             alvo: number | string;
+        };
+        DefinirSenhaRequisicao: {
+            senhaAtual: null | string;
+            novaSenha: string;
         };
         EditarAnotacaoRequisicao: {
             texto: null | string;
@@ -899,6 +1108,21 @@ export interface components {
             em: string;
             /** Format: int32 */
             ciclo: number | string;
+        };
+        ExcluirContaRequisicao: {
+            senha: null | string;
+            emailConfirmacao: null | string;
+        };
+        ExportacaoResposta: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            pedidaEm: string;
+            pronta: boolean;
+            /** Format: date-time */
+            expiraEm: null | string;
+            /** Format: int32 */
+            tamanho: null | number | string;
         };
         ExternoResposta: {
             situacao: components["schemas"]["SituacaoExterna"];
@@ -1225,12 +1449,19 @@ export interface components {
             data: null | components["schemas"]["DataRequisicao"];
             motivo: null | string;
         };
+        TrocarEmailRequisicao: {
+            novoEmail: string;
+            senha: null | string;
+        };
         VarianteImagemResposta: {
             /** Format: int32 */
             largura: number | string;
             /** Format: int32 */
             altura: number | string;
             url: string;
+        };
+        VincularGoogleRequisicao: {
+            idToken: string;
         };
         /** @enum {unknown} */
         VisibilidadeAnotacao: "privada";
@@ -2242,6 +2473,305 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    ObterConta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaResposta"];
+                };
+            };
+        };
+    };
+    AtualizarPerfil: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtualizarPerfilRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    DefinirSenha: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinirSenhaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokensResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SolicitarTrocaEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrocarEmailRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    VincularGoogle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VincularGoogleRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    DesvincularLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provedor: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PedirExportacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportacaoResposta"];
+                };
+            };
+        };
+    };
+    ObterUltimaExportacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportacaoResposta"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    BaixarExportacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ExcluirConta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExcluirContaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ConfirmarNovoEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmarNovoEmailRequisicao"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

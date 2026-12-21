@@ -25,6 +25,9 @@
 
     <!-- Catálogos externos: HttpClient com retry, timeout e circuit breaker -->
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
+    <!-- Jobs em segundo plano (T2): exportação, exclusão de conta, limpezas -->
+    <PackageVersion Include="Hangfire.AspNetCore" Version="1.8.25" />
+    <PackageVersion Include="Hangfire.PostgreSql" Version="1.21.1" />
 
     <!-- Imagens: armazenamento S3 (R2 em produção) e processamento (SkiaSharp, MIT) -->
     <PackageVersion Include="AWSSDK.S3" Version="4.1.100.2" />

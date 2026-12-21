@@ -156,9 +156,12 @@ api/
 | Atualizar séries em andamento (novas temporadas) | semanal | 2 |
 | Avaliar coroas pendentes | após evento + diário | 4 |
 | Calcular `ranking_snapshot` | diário | 4 |
-| Exportação de dados do usuário (gera arquivo e envia link) | sob demanda | 1 |
-| Exclusão definitiva de conta (após carência) | diário | 1 |
+| Exportação de dados do usuário (gera o ZIP e envia link) ✅ | sob demanda | 1 |
+| Limpar exportações expiradas ✅ | diário (04:00 UTC) | 1 |
+| Exclusão definitiva de conta ✅ (imediata, sem carência por enquanto) | sob demanda, logo após o pedido | 1 |
 | Resumo semanal por e-mail | semanal | 3 |
+
+Armazenamento no próprio Postgres (esquema `hangfire`, criado na primeira subida), 2 workers, sem painel exposto. Os serviços enfileiram por `IFilaJobs` (Infrastructure/Jobs); com `Jobs:Ativo=false` o Hangfire não é registrado, e os testes de integração usam uma fila falsa que roda os jobs quando o teste manda. Um job que falha é repetido pelo Hangfire, por isso a exclusão tolera passos já feitos.
 
 ### 3.8 Observabilidade
 Logs estruturados sem dados pessoais (sem e-mail e sem texto de anotação), **OpenTelemetry** para traces e métricas, e rastreamento de erros (ex.: Sentry, que tem plano gratuito). Health checks para o host.

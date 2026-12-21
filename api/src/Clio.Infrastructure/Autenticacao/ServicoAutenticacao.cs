@@ -246,7 +246,12 @@ public sealed partial class ServicoAutenticacao(
         }
 
         await usuarios.ResetAccessFailedCountAsync(usuario);
-        await usuarios.SetLockoutEndDateAsync(usuario, null);
+        if (!Contas.ServicoExclusao.EmExclusao(usuario))
+        {
+            // Desfaz o bloqueio por tentativas, nunca o de uma conta que pediu exclusão.
+            await usuarios.SetLockoutEndDateAsync(usuario, null);
+        }
+
         await tokens.RevogarTodasAsync(usuario.Id, ct);
         return ResultadoAutenticacao.Ok();
     }
