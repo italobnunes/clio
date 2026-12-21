@@ -334,6 +334,18 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.HasIndex("CriadaPor")
                         .HasDatabaseName("ix_obras_criada_por");
 
+                    b.HasIndex("TituloNormalizado")
+                        .HasDatabaseName("ix_obras_titulo_normalizado");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TituloNormalizado"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TituloNormalizado"), new[] { "gin_trgm_ops" });
+
+                    b.HasIndex("TituloOriginalNormalizado")
+                        .HasDatabaseName("ix_obras_titulo_original_normalizado");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("TituloOriginalNormalizado"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("TituloOriginalNormalizado"), new[] { "gin_trgm_ops" });
+
                     b.HasIndex("Tipo", "TituloNormalizado")
                         .HasDatabaseName("ix_obras_tipo_titulo_normalizado");
 
@@ -367,6 +379,9 @@ namespace Clio.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("NomeNormalizado")
                         .HasDatabaseName("ix_pessoas_nome_normalizado");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("NomeNormalizado"), "gin");
+                    NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex("NomeNormalizado"), new[] { "gin_trgm_ops" });
 
                     b.ToTable("pessoas", (string)null);
                 });

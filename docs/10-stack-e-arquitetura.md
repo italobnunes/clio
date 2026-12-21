@@ -104,7 +104,11 @@ api/
 - `jsonb` só onde o dado é realmente flexível (regra de coroa, flags de visibilidade, preferências).
 - **Datas:** tudo em UTC (`timestamptz`). Os cálculos que dependem do dia do usuário (sequência da Coroa da Constância, limite diário, meta anual) usam o **fuso do perfil**, com **NodaTime**.
 - Exclusão lógica (`deletado_em`) no conteúdo do fórum. A exclusão de conta é física para os dados pessoais e anonimiza o resto ([04 §8](04-dominio-e-regras.md#8-privacidade)).
-- **Busca:** Postgres full-text + trigram no lançamento. Um motor dedicado (ex.: Meilisearch) só se a busca virar gargalo [T6].
+- **Busca:** Postgres no lançamento. Um motor dedicado (ex.: Meilisearch) só se a busca virar gargalo [T6].
+  - **Como está implementado (1.3):** o termo passa pela mesma normalização dos títulos gravados (`Texto.Normalizar`: sem acento, caixa e pontuação), que faz o papel do `unaccent` com a mesma função na gravação e na busca. Índices GIN `gin_trgm_ops` em `titulo_normalizado`, `titulo_original_normalizado` e `pessoas.nome_normalizado` atendem trecho (`LIKE`) e erro de digitação (`<%`, word similarity, a partir de 3 letras).
+  - Casa por título, título original ou nome de quem assina. Relevância: título exato > começa com o termo > semelhança. Só entram obras visíveis para quem busca.
+  - Full-text (`tsvector`) ficou de fora: stemming não ajuda em títulos e nomes. Volta a ser considerado se a busca passar a cobrir textos longos (sinopse, fórum).
+  - `GET /v1/busca?q=&tipo=`; termos com menos de 2 letras não trazem resultados. No web, o diálogo chama o Route Handler `/api/busca` (o navegador não fala com a API), que devolve também a lista de acervos para filtros e grupos. As buscas recentes ficam no `localStorage` do navegador.
 
 ### 3.5 Catálogos externos (D12)
 - Uma interface `ICatalogoExterno` por tipo, com um adaptador por fonte:
@@ -113,6 +117,7 @@ api/
 - Quando o usuário escolhe um resultado, a obra é **gravada no nosso banco** com `ids_externos`. Depois disso o app nunca depende da fonte para exibi-la.
 - Clientes HTTP com resiliência (retry, timeout, circuit breaker) e cache curto das buscas.
 - **Fallback obrigatório:** se a fonte falhar ou não houver chave configurada, a busca devolve só resultados locais mais a opção "cadastrar manualmente".
+- **Já no lugar (1.3):** a interface `ICatalogoExterno` (fonte, acervos cobertos, `BuscarAsync`). A busca consulta as fontes dos acervos pedidos em paralelo, com prazo de 4 s, e responde `externo.situacao` = `nao_configurada | ok | indisponivel`. Resultados externos que já estão no catálogo (mesma fonte e ID) são omitidos. Nenhum adaptador registrado ainda: eles chegam na 1.10.
 - Job semanal para atualizar metadados de séries "em andamento" (novas temporadas → aviso "em dia").
 - ⚠️ **Antes de integrar:** confirmar os termos atuais de cada fonte (uso comercial, limites de chamada e atribuição obrigatória). O TMDB, por exemplo, exige atribuição visível no app.
 

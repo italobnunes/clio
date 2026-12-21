@@ -37,6 +37,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/busca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Busca obras no catálogo local (tolera acento e erro de digitação) e nas fontes externas configuradas. Termos com menos de 2 letras não trazem resultados.
+         * @description tipo: código do acervo (livro, filme, serie), opcional.
+         */
+        get: operations["Buscar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/cadastro": {
         parameters: {
             query?: never;
@@ -314,6 +334,11 @@ export interface components {
         AlterarPreferenciasRequisicao: {
             tema: components["schemas"]["Tema"];
         };
+        BuscaResposta: {
+            termo: string;
+            obras: components["schemas"]["ObraResumoResposta"][];
+            externo: components["schemas"]["ExternoResposta"];
+        };
         CadastroObraRequisicao: {
             tipo: components["schemas"]["TipoObra"];
             titulo: null | string;
@@ -364,6 +389,10 @@ export interface components {
             nomeExibicao: string;
             fusoHorario: string;
         };
+        ExternoResposta: {
+            situacao: components["schemas"]["SituacaoExterna"];
+            obras: components["schemas"]["ObraExternaResposta"][];
+        };
         /** @enum {unknown} */
         FonteExterna: "isbn" | "tmdb" | "google_books" | "open_library";
         GeneroResposta: {
@@ -413,6 +442,27 @@ export interface components {
             generos: components["schemas"]["GeneroResposta"][];
             idsExternos: components["schemas"]["IdExternoResposta"][];
         };
+        ObraExternaResposta: {
+            fonte: components["schemas"]["FonteExterna"];
+            idExterno: string;
+            tipo: components["schemas"]["TipoObra"];
+            titulo: string;
+            tituloOriginal: null | string;
+            /** Format: int32 */
+            ano: null | number | string;
+            creditoPrincipal: null | string;
+        };
+        ObraResumoResposta: {
+            /** Format: uuid */
+            id: string;
+            tipo: components["schemas"]["TipoObra"];
+            titulo: string;
+            tituloOriginal: null | string;
+            /** Format: int32 */
+            ano: null | number | string;
+            statusValidacao: components["schemas"]["StatusValidacao"];
+            creditoPrincipal: null | string;
+        };
         /** @enum {unknown} */
         PapelCredito: "autor" | "tradutor" | "ilustrador" | "diretor" | "roteirista" | "criador" | "elenco";
         PreferenciasResposta: {
@@ -430,6 +480,8 @@ export interface components {
         RenovarRequisicao: {
             tokenRenovacao: string;
         };
+        /** @enum {unknown} */
+        SituacaoExterna: "nao_configurada" | "ok" | "indisponivel";
         /** @enum {unknown} */
         SituacaoPublicacao: "em_andamento" | "finalizada" | "cancelada" | "hiato" | null;
         StatusResposta: {
@@ -519,6 +571,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeneroResposta"][];
+                };
+            };
+        };
+    };
+    Buscar: {
+        parameters: {
+            query?: {
+                q?: string;
+                tipo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuscaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

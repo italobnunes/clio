@@ -43,10 +43,13 @@ export function FormularioObra({
   acervos,
   generos,
   tipoInicial,
+  tituloInicial = "",
 }: {
   acervos: Acervo[];
   generos: Genero[];
   tipoInicial: TipoObra;
+  /** Vem da busca global ("Cadastrar manualmente “termo”"). */
+  tituloInicial?: string;
 }) {
   const [estado, enviar, pendente] = useActionState(cadastrarObra, {} as EstadoCadastroObra);
 
@@ -62,7 +65,7 @@ export function FormularioObra({
   const [tipo, setTipo] = useState<TipoObra>(tipoInicial);
   const acervo = acervos.find((a) => a.tipo === tipo) ?? acervos[0];
 
-  const [titulo, setTitulo] = useState("");
+  const [titulo, setTitulo] = useState(tituloInicial);
   const [tituloOriginal, setTituloOriginal] = useState("");
   const [ano, setAno] = useState("");
   const [antesDeCristo, setAntesDeCristo] = useState(false);

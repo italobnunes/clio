@@ -25,7 +25,7 @@ export default function PaginaNovaObra({ searchParams }: PageProps<"/obras/nova"
 
 async function Formulario({ searchParams }: Pick<PageProps<"/obras/nova">, "searchParams">) {
   const api = await apiDaRequisicao();
-  const [status, generos, { tipo }] = await Promise.all([
+  const [status, generos, { tipo, titulo }] = await Promise.all([
     api.GET("/v1/status").catch(() => null),
     api.GET("/v1/generos").catch(() => null),
     searchParams,
@@ -41,5 +41,12 @@ async function Formulario({ searchParams }: Pick<PageProps<"/obras/nova">, "sear
   }
 
   const tipoInicial = acervos.find((a) => a.tipo === tipo)?.tipo ?? (acervos[0].tipo as TipoObra);
-  return <FormularioObra acervos={acervos} generos={generos.data} tipoInicial={tipoInicial} />;
+  return (
+    <FormularioObra
+      acervos={acervos}
+      generos={generos.data}
+      tipoInicial={tipoInicial}
+      tituloInicial={typeof titulo === "string" ? titulo.slice(0, 300) : ""}
+    />
+  );
 }

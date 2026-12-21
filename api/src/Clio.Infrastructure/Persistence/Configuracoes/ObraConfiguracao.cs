@@ -28,6 +28,15 @@ internal sealed class ObraConfiguracao : IEntityTypeConfiguration<Obra>
         builder.HasIndex(o => new { o.Tipo, o.TituloOriginalNormalizado });
         builder.HasIndex(o => o.CriadaPor);
 
+        // Busca global (1.3): trigramas sobre os títulos já normalizados (sem acento e caixa),
+        // para "dom casmuro" achar "Dom Casmurro".
+        builder.HasIndex(o => o.TituloNormalizado)
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
+        builder.HasIndex(o => o.TituloOriginalNormalizado)
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
+
         builder.HasOne<Usuario>()
             .WithMany()
             .HasForeignKey(o => o.CriadaPor)
@@ -79,7 +88,11 @@ internal sealed class PessoaConfiguracao : IEntityTypeConfiguration<Pessoa>
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Nome).HasMaxLength(Pessoa.NomeMaximo).IsRequired();
         builder.Property(p => p.NomeNormalizado).HasMaxLength(Pessoa.NomeMaximo).IsRequired();
-        builder.HasIndex(p => p.NomeNormalizado);
+
+        // Trigramas para a busca; o GIN do pg_trgm também atende a igualdade (reuso de pessoa).
+        builder.HasIndex(p => p.NomeNormalizado)
+            .HasMethod("gin")
+            .HasOperators("gin_trgm_ops");
     }
 }
 

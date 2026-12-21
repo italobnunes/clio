@@ -7,17 +7,8 @@ export type Acervo = components["schemas"]["AcervoResposta"];
 export type Genero = components["schemas"]["GeneroResposta"];
 export type ObraDetalhe = components["schemas"]["ObraDetalheResposta"];
 export type StatusValidacao = components["schemas"]["StatusValidacao"];
-
-/** Obra resumida que vem nos avisos 409 do cadastro (extensão do ProblemDetails, fora do OpenAPI). */
-export type ObraResumo = {
-  id: string;
-  tipo: TipoObra;
-  titulo: string;
-  tituloOriginal: string | null;
-  ano: number | null;
-  statusValidacao: StatusValidacao;
-  creditoPrincipal: string | null;
-};
+export type ObraResumo = components["schemas"]["ObraResumoResposta"];
+export type Busca = components["schemas"]["BuscaResposta"];
 
 /** Rótulos de exibição. Os códigos vêm da API (docs/07); aqui só o texto em pt-BR. */
 export const ROTULO_PAPEL: Record<PapelCredito, string> = {
