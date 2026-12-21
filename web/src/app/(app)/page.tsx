@@ -40,7 +40,10 @@ export default function PaginaBiblioteca({ searchParams }: PageProps<"/">) {
 }
 
 async function Conteudo({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
-  const [busca, acervos] = await Promise.all([searchParams, obterAcervos()]);
+  // searchParams antes de tudo: no build (prerender) a renderização para aqui, sem chamar a API.
+  const busca = await searchParams;
+  const acervos = await obterAcervos().catch(() => null);
+  if (acervos === null) return <ForaDoAr />;
   const filtros = lerFiltros(busca, acervos.map((a) => a.tipo));
 
   let status: StatusRegistro = filtros.status ?? "em_curso";
