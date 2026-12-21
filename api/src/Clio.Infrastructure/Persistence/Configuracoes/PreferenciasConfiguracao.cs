@@ -18,6 +18,12 @@ internal sealed class PreferenciasConfiguracao : IEntityTypeConfiguration<Prefer
             .HasMaxLength(16)
             .IsRequired();
 
+        builder.Property(p => p.ModoSpoiler)
+            .HasConversion<ConversorEnumTexto<ModoSpoiler>>()
+            .HasMaxLength(16)
+            .HasDefaultValue(ModoSpoiler.AutoConcluidas)
+            .HasSentinel(default(ModoSpoiler));
+
         builder.HasOne<Usuario>()
             .WithOne()
             .HasForeignKey<Preferencias>(p => p.UsuarioId)

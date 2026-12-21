@@ -53,10 +53,17 @@ internal static class ContaEndpoints
                 return TypedResults.Unauthorized();
             }
 
-            if (!Enum.IsDefined(requisicao.Tema))
+            if (requisicao.Tema is { } tema && !Enum.IsDefined(tema))
             {
                 return TypedResults.ValidationProblem(
                     new Dictionary<string, string[]> { ["tema"] = ["Tema inválido."] },
+                    title: "Confira os dados informados.");
+            }
+
+            if (requisicao.ModoSpoiler is { } modo && !Enum.IsDefined(modo))
+            {
+                return TypedResults.ValidationProblem(
+                    new Dictionary<string, string[]> { ["modoSpoiler"] = ["Modo de spoiler inválido."] },
                     title: "Confira os dados informados.");
             }
 
@@ -67,12 +74,20 @@ internal static class ContaEndpoints
                 db.Preferencias.Add(preferencias);
             }
 
-            preferencias.DefinirTema(requisicao.Tema, relogio.GetUtcNow());
+            if (requisicao.Tema is { } novoTema)
+            {
+                preferencias.DefinirTema(novoTema, relogio.GetUtcNow());
+            }
+
+            if (requisicao.ModoSpoiler is { } novoModo)
+            {
+                preferencias.DefinirModoSpoiler(novoModo, relogio.GetUtcNow());
+            }
             await db.SaveChangesAsync(ct);
             return TypedResults.Ok(PreferenciasResposta.De(preferencias));
         })
         .WithName("AlterarPreferencias")
-        .WithSummary("Altera as preferências da conta.");
+        .WithSummary("Altera as preferências da conta. Campos ausentes ficam como estão.");
 
         return v1;
     }
@@ -83,9 +98,9 @@ internal static class ContaEndpoints
 
 internal sealed record EuResposta(Guid Id, string Email, string NomeExibicao, string FusoHorario);
 
-internal sealed record PreferenciasResposta(Tema Tema)
+internal sealed record PreferenciasResposta(Tema Tema, ModoSpoiler ModoSpoiler)
 {
-    public static PreferenciasResposta De(Preferencias p) => new(p.Tema);
+    public static PreferenciasResposta De(Preferencias p) => new(p.Tema, p.ModoSpoiler);
 }
 
-internal sealed record AlterarPreferenciasRequisicao(Tema Tema);
+internal sealed record AlterarPreferenciasRequisicao(Tema? Tema, ModoSpoiler? ModoSpoiler);

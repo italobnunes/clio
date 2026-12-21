@@ -314,7 +314,7 @@ public sealed class Registro
     }
 
     /// <summary>Progresso na unidade comum do acervo: páginas (também via %), minutos ou episódios.</summary>
-    private static (string Unidade, int? Valor) Normalizado(ObraProgresso obra, ModoProgresso modo, int valor, int? totalEdicao) => modo switch
+    internal static (string Unidade, int? Valor) Normalizado(ObraProgresso obra, ModoProgresso modo, int valor, int? totalEdicao) => modo switch
     {
         ModoProgresso.Paginas => ("paginas", valor),
         ModoProgresso.Percentual => ("paginas", obra.Total(ModoProgresso.Paginas, totalEdicao) is { } paginas

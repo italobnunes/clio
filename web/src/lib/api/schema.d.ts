@@ -94,6 +94,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/obras/{obraId}/anotacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Anotações da pessoa na obra, de todos os ciclos (o mais recente primeiro). 404 se a obra não está na biblioteca. */
+        get: operations["ListarAnotacoesDaObra"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/registros/{id}/anotacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anotação no ciclo atual. "durante" sem âncora fica no ponto atual; "final" só depois de concluir, uma por ciclo. */
+        post: operations["CriarAnotacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/cadastro": {
         parameters: {
             query?: never;
@@ -315,7 +349,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ObterPreferencias"];
-        /** Altera as preferências da conta. */
+        /** Altera as preferências da conta. Campos ausentes ficam como estão. */
         put: operations["AlterarPreferencias"];
         post?: never;
         delete?: never;
@@ -443,6 +477,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/anotacoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RemoverAnotacao"];
+        options?: never;
+        head?: never;
+        /** Muda texto, marca de spoiler ou âncora. Campos ausentes ficam como estão. */
+        patch: operations["EditarAnotacao"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -454,7 +505,40 @@ export interface components {
             papeisCredito: components["schemas"]["PapelCredito"][];
         };
         AlterarPreferenciasRequisicao: {
-            tema: components["schemas"]["Tema"];
+            tema: null | components["schemas"]["Tema"];
+            modoSpoiler: null | components["schemas"]["ModoSpoiler"];
+        };
+        AncoraRequisicao: {
+            modo: components["schemas"]["ModoProgresso"];
+            /** Format: int32 */
+            valor: number | string;
+        };
+        AncoraResposta: {
+            modo: components["schemas"]["ModoProgresso"];
+            /** Format: int32 */
+            valor: number | string;
+            episodio: null | components["schemas"]["EpisodioResposta"];
+        };
+        AnotacaoResposta: {
+            /** Format: uuid */
+            id: string;
+            tipo: components["schemas"]["TipoAnotacao"];
+            /** Format: int32 */
+            ciclo: number | string;
+            texto: string;
+            spoiler: boolean;
+            ancora: null | components["schemas"]["AncoraResposta"];
+            visibilidade: components["schemas"]["VisibilidadeAnotacao"];
+            selo: null | components["schemas"]["SeloAnotacao"];
+            /** Format: date-time */
+            criadaEm: string;
+            editada: boolean;
+        };
+        AnotacoesResposta: {
+            /** Format: uuid */
+            registroId: string;
+            modoSpoiler: components["schemas"]["ModoSpoiler"];
+            anotacoes: components["schemas"]["AnotacaoResposta"][];
         };
         BibliotecaResposta: {
             itens: components["schemas"]["ItemBibliotecaResposta"][];
@@ -530,6 +614,11 @@ export interface components {
             valor: string;
             precisao: components["schemas"]["PrecisaoData"];
         };
+        EditarAnotacaoRequisicao: {
+            texto: null | string;
+            spoiler: null | boolean;
+            ancora: null | components["schemas"]["AncoraRequisicao"];
+        };
         EmailRequisicao: {
             email: string;
         };
@@ -603,6 +692,14 @@ export interface components {
         };
         /** @enum {unknown} */
         ModoProgresso: "paginas" | "percentual" | "minutos" | "episodios";
+        /** @enum {unknown} */
+        ModoSpoiler: "auto_concluidas" | "sempre_ocultar" | "nunca_ocultar";
+        NovaAnotacaoRequisicao: {
+            tipo: components["schemas"]["TipoAnotacao"];
+            texto: null | string;
+            spoiler: boolean;
+            ancora: null | components["schemas"]["AncoraRequisicao"];
+        };
         NovoCicloRequisicao: {
             data: null | components["schemas"]["DataRequisicao"];
         };
@@ -684,6 +781,7 @@ export interface components {
         PrecisaoData: "dia" | "mes" | "ano";
         PreferenciasResposta: {
             tema: components["schemas"]["Tema"];
+            modoSpoiler: components["schemas"]["ModoSpoiler"];
         };
         ProblemDetails: {
             type?: null | string;
@@ -748,6 +846,8 @@ export interface components {
             tokenRenovacao: string;
         };
         /** @enum {unknown} */
+        SeloAnotacao: "spoiler" | "a_frente" | null;
+        /** @enum {unknown} */
         SituacaoExterna: "nao_configurada" | "ok" | "indisponivel";
         /** @enum {unknown} */
         SituacaoPublicacao: "em_andamento" | "finalizada" | "cancelada" | "hiato" | null;
@@ -787,6 +887,8 @@ export interface components {
             duracaoMediaEpisodioMin: null | number | string;
         };
         /** @enum {unknown} */
+        TipoAnotacao: "durante" | "final";
+        /** @enum {unknown} */
         TipoObra: "livro" | "filme" | "serie";
         TokenDeLinkRequisicao: {
             /** Format: uuid */
@@ -806,6 +908,8 @@ export interface components {
             data: null | components["schemas"]["DataRequisicao"];
             motivo: null | string;
         };
+        /** @enum {unknown} */
+        VisibilidadeAnotacao: "privada";
     };
     responses: never;
     parameters: never;
@@ -949,6 +1053,98 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarAnotacoesDaObra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                obraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnotacoesResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CriarAnotacao: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaAnotacaoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnotacaoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -1793,6 +1989,117 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoverAnotacao: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EditarAnotacao: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Chave única da intenção (ex.: UUID). Repetir a chave devolve a mesma resposta, sem gravar de novo. Vale por 24 horas. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarAnotacaoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnotacaoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
             /** @description Not Found */
             404: {

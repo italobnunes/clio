@@ -90,6 +90,16 @@ Editor com markdown básico (negrito, itálico, citação) e contador de caracte
 
 Visibilidade da anotação: privada (padrão) ou pública. Publicar uma anotação torna visível que o usuário tem aquela obra registrada, e a UI avisa isso.
 
+*Implementado na 1.7:*
+- **Âncora:** uma anotação "durante" sem âncora fica no ponto atual do ciclo, e a pessoa pode mudar o ponto. A âncora guarda o modo e o valor da época (página, %, minuto ou índice do episódio). A anotação final não tem âncora, só pode ser escrita depois de concluir e é a resenha do ciclo, com limite de 5.000 caracteres.
+- **Selo:** calculado pela API para quem lê.
+  - `nunca_ocultar` não sela nada.
+  - Em `auto_concluidas`, nada fica selado enquanto o status é concluído.
+  - Nos demais casos, sela o que está marcado como spoiler e o que está à frente do ponto atual do ciclo atual.
+- **Comparação de pontos:** páginas e % se comparam pelo total de páginas. Unidades sem conversão (páginas contra minutos) não selam.
+- **Releitura:** é o caso principal da proteção contextual. As anotações da leitura anterior que estão à frente ficam seladas, e a final anterior conta como "no fim".
+- **Edição:** só aparece como "editado". A visibilidade é sempre privada na fase 1.
+
 ## 4. Listas
 - Nomeadas e livres, podem misturar acervos ("Clássicos russos", "Maratona de outubro").
 - Capa, descrição, reordenação por arrastar, nota de curadoria por item, contador "concluí X de Y".

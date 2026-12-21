@@ -78,6 +78,7 @@ public static class DependencyInjection
         services.AddScoped<Busca.ServicoBusca>();
         services.AddScoped<Biblioteca.ServicoRegistros>();
         services.AddScoped<Biblioteca.ServicoBiblioteca>();
+        services.AddScoped<Biblioteca.ServicoAnotacoes>();
         services.AddScoped<Idempotencia.ServicoIdempotencia>();
         // Catálogos externos (ICatalogoExterno) entram aqui na entrega 1.10.
         services.AddSingleton<IValidadorTokenGoogle, ValidadorTokenGoogle>();

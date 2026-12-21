@@ -4,6 +4,7 @@ import { Suspense, cache } from "react";
 import { EstadoVazio } from "@/components/estado-vazio";
 import { Icones } from "@/components/icones";
 import { apiDaRequisicao } from "@/lib/api/client";
+import type { Anotacoes } from "@/lib/anotacoes";
 import type { Registro } from "@/lib/biblioteca";
 import {
   ROTULO_PAPEL,
@@ -27,6 +28,13 @@ const obterObra = cache(async (id: string): Promise<ObraDetalhe | "nao_encontrad
   if (resposta?.data) return resposta.data;
   return resposta?.response.status === 404 ? "nao_encontrada" : "indisponivel";
 });
+
+/** Anotações da pessoa na obra; null se ela não está na biblioteca ou a API não respondeu. */
+async function obterAnotacoes(obraId: string): Promise<Anotacoes | null> {
+  const api = await apiDaRequisicao();
+  const resposta = await api.GET("/v1/obras/{obraId}/anotacoes", { params: { path: { obraId } } }).catch(() => null);
+  return resposta?.data ?? null;
+}
 
 /** O registro da pessoa para a obra; null se ela ainda não está na biblioteca. */
 async function obterRegistro(obraId: string): Promise<Registro | null | "indisponivel"> {
@@ -52,7 +60,7 @@ export default function PaginaObra({ params }: PageProps<"/obras/[id]">) {
 
 async function ConteudoObra({ params }: Pick<PageProps<"/obras/[id]">, "params">) {
   const { id } = await params;
-  const [obra, registro] = await Promise.all([obterObra(id), obterRegistro(id)]);
+  const [obra, registro, anotacoes] = await Promise.all([obterObra(id), obterRegistro(id), obterAnotacoes(id)]);
   if (obra === "nao_encontrada") notFound();
   if (obra === "indisponivel") {
     return (
@@ -62,10 +70,18 @@ async function ConteudoObra({ params }: Pick<PageProps<"/obras/[id]">, "params">
     );
   }
 
-  return <CabecalhoObra obra={obra} registro={registro} />;
+  return <CabecalhoObra obra={obra} registro={registro} anotacoes={anotacoes} />;
 }
 
-function CabecalhoObra({ obra, registro }: { obra: ObraDetalhe; registro: Registro | null | "indisponivel" }) {
+function CabecalhoObra({
+  obra,
+  registro,
+  anotacoes,
+}: {
+  obra: ObraDetalhe;
+  registro: Registro | null | "indisponivel";
+  anotacoes: Anotacoes | null;
+}) {
   const Icone = Icones[obra.tipo];
   const ano = formatarAno(obra.ano);
   const medidas = descreverMedidas(obra);
@@ -137,6 +153,7 @@ function CabecalhoObra({ obra, registro }: { obra: ObraDetalhe; registro: Regist
           temporadas={obra.temporadas.map((t) => ({ numero: inteiro(t.numero) ?? 0, totalEpisodios: inteiro(t.totalEpisodios) ?? 0 }))}
           situacao={obra.situacaoPublicacao ?? null}
           inicial={registro}
+          anotacoes={anotacoes}
         />
       )}
 

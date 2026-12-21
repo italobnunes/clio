@@ -28,7 +28,9 @@ import {
   removerDaBiblioteca,
   type ResultadoBiblioteca,
 } from "./acoes";
+import type { Anotacoes } from "@/lib/anotacoes";
 import { GraficoRitmo } from "./grafico-ritmo";
+import { MinhasAnotacoes } from "./minhas-anotacoes";
 import { PainelProgresso, type AcoesProgresso } from "./progresso";
 
 type Painel =
@@ -47,12 +49,14 @@ export function MeuRegistro({
   temporadas,
   situacao,
   inicial,
+  anotacoes,
 }: {
   obraId: string;
   tipo: TipoObra;
   temporadas: TemporadaSimples[];
   situacao: SituacaoPublicacao | null;
   inicial: Registro | null;
+  anotacoes: Anotacoes | null;
 }) {
   const verbos = verbosDo(tipo);
   const [registro, setRegistro] = useState(inicial);
@@ -121,6 +125,7 @@ export function MeuRegistro({
       (chave) => atualizarProgresso(obraId, r.id, valor, modo, totalPaginas, chave), aviso);
 
   return (
+    <>
     <section aria-labelledby={idTitulo} className="flex max-w-prose flex-col gap-4 rounded-md border border-border bg-surface p-4 sm:p-5">
       <h2 id={idTitulo} ref={tituloRef} tabIndex={-1} className="wordmark text-base text-text outline-none">
         Na minha biblioteca
@@ -176,6 +181,10 @@ export function MeuRegistro({
         />
       )}
     </section>
+    {registro && (
+      <MinhasAnotacoes obraId={obraId} registro={registro} verbos={verbos} temporadas={temporadas} inicial={anotacoes} />
+    )}
+    </>
   );
 }
 

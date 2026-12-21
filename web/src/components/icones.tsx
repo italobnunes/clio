@@ -12,6 +12,7 @@ import {
   Plus,
   Scroll,
   Search,
+  Stamp,
   TriangleAlert,
   X,
   UserRound,
@@ -36,6 +37,7 @@ export const Icones = {
   naoEncontrado: MapPinOff,
   remover: X,
   adicionar: Plus,
+  selo: Stamp, // lacre de cera: conteúdo com spoiler (docs/02, mapa de ícones)
   grade: LayoutGrid,
   lista: List,
   // Acervos (docs/02, mapa de ícones)

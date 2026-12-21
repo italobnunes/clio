@@ -25,6 +25,73 @@ namespace Clio.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "unaccent");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Clio.Domain.Biblioteca.Anotacao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AncoraModo")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("ancora_modo");
+
+                    b.Property<int?>("AncoraValor")
+                        .HasColumnType("integer")
+                        .HasColumnName("ancora_valor");
+
+                    b.Property<Guid>("CicloId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ciclo_id");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<DateTimeOffset?>("EditadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("editada_em");
+
+                    b.Property<Guid>("RegistroId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("registro_id");
+
+                    b.Property<bool>("Spoiler")
+                        .HasColumnType("boolean")
+                        .HasColumnName("spoiler");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("texto");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("Visibilidade")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("visibilidade");
+
+                    b.HasKey("Id")
+                        .HasName("pk_anotacoes");
+
+                    b.HasIndex("CicloId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_anotacoes_final_por_ciclo")
+                        .HasFilter("tipo = 'final'");
+
+                    b.HasIndex("RegistroId", "CriadaEm")
+                        .HasDatabaseName("ix_anotacoes_registro_id_criada_em");
+
+                    b.ToTable("anotacoes", (string)null);
+                });
+
             modelBuilder.Entity("Clio.Domain.Biblioteca.Ciclo", b =>
                 {
                     b.Property<Guid>("Id")
@@ -270,6 +337,14 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("AtualizadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("atualizado_em");
+
+                    b.Property<string>("ModoSpoiler")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("auto_concluidas")
+                        .HasColumnName("modo_spoiler");
 
                     b.Property<string>("Tema")
                         .IsRequired()
@@ -956,6 +1031,23 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_obra_generos_obra_id");
 
                     b.ToTable("obra_generos", (string)null);
+                });
+
+            modelBuilder.Entity("Clio.Domain.Biblioteca.Anotacao", b =>
+                {
+                    b.HasOne("Clio.Domain.Biblioteca.Ciclo", null)
+                        .WithMany()
+                        .HasForeignKey("CicloId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_anotacoes_ciclo_ciclo_id");
+
+                    b.HasOne("Clio.Domain.Biblioteca.Registro", null)
+                        .WithMany()
+                        .HasForeignKey("RegistroId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_anotacoes_registro_registro_id");
                 });
 
             modelBuilder.Entity("Clio.Domain.Biblioteca.Ciclo", b =>

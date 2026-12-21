@@ -10,9 +10,18 @@ public enum Tema
     Sistema = 3,
 }
 
+/// <summary>Como os spoilers aparecem (docs/04 §3): uma configuração única, com três valores.</summary>
+public enum ModoSpoiler
+{
+    /// <summary>Revela automaticamente em obras que a pessoa concluiu (padrão).</summary>
+    AutoConcluidas = 1,
+    SempreOcultar = 2,
+    NuncaOcultar = 3,
+}
+
 /// <summary>
 /// Preferências de uso de uma conta. Criadas sob demanda: quem nunca mudou nada não tem linha
-/// e recebe os padrões. Os demais campos de docs/07 (spoiler, notificações…) entram com as
+/// e recebe os padrões. Os demais campos de docs/07 (notificações, idioma…) entram com as
 /// entregas que os usam.
 /// </summary>
 public sealed class Preferencias
@@ -21,6 +30,7 @@ public sealed class Preferencias
 
     public Guid UsuarioId { get; private set; }
     public Tema Tema { get; private set; } = Tema.Escuro;
+    public ModoSpoiler ModoSpoiler { get; private set; } = ModoSpoiler.AutoConcluidas;
     public DateTimeOffset AtualizadoEm { get; private set; }
 
     public static Preferencias Padrao(Guid usuarioId) => new() { UsuarioId = usuarioId };
@@ -33,6 +43,17 @@ public sealed class Preferencias
         }
 
         Tema = tema;
+        AtualizadoEm = agora;
+    }
+
+    public void DefinirModoSpoiler(ModoSpoiler modo, DateTimeOffset agora)
+    {
+        if (!Enum.IsDefined(modo))
+        {
+            throw new ArgumentOutOfRangeException(nameof(modo), modo, "Modo de spoiler desconhecido.");
+        }
+
+        ModoSpoiler = modo;
         AtualizadoEm = agora;
     }
 }
