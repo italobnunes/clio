@@ -74,6 +74,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/biblioteca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Itens da biblioteca de uma aba, com a contagem de todas as abas e os gêneros e anos que existem no acervo.
+         * @description acervo: livro, filme ou serie (vazio = todos). status: aba (padrão em_curso). genero: slug. ano: período (ano em que terminou; sem término, o de início; sem datas, o de entrada). ordem: recentes (padrão) ou titulo.
+         */
+        get: operations["ListarBiblioteca"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/cadastro": {
         parameters: {
             query?: never;
@@ -436,6 +456,15 @@ export interface components {
         AlterarPreferenciasRequisicao: {
             tema: components["schemas"]["Tema"];
         };
+        BibliotecaResposta: {
+            itens: components["schemas"]["ItemBibliotecaResposta"][];
+            /** Format: int32 */
+            pagina: number | string;
+            temMais: boolean;
+            contagem: components["schemas"]["ContagemStatusResposta"][];
+            generos: components["schemas"]["GeneroResposta"][];
+            anos: (number | string)[];
+        };
         BuscaResposta: {
             termo: string;
             obras: components["schemas"]["ObraResumoResposta"][];
@@ -476,6 +505,11 @@ export interface components {
             inicio: null | components["schemas"]["DataResposta"];
             fim: null | components["schemas"]["DataResposta"];
             motivoAbandono: null | string;
+        };
+        ContagemStatusResposta: {
+            status: components["schemas"]["StatusRegistro"];
+            /** Format: int32 */
+            total: number | string;
         };
         CreditoRequisicao: {
             nome: null | string;
@@ -554,6 +588,19 @@ export interface components {
             fonte: components["schemas"]["FonteExterna"];
             valor: string;
         };
+        ItemBibliotecaResposta: {
+            /** Format: uuid */
+            registroId: string;
+            obra: components["schemas"]["ObraItemResposta"];
+            status: components["schemas"]["StatusRegistro"];
+            /** Format: int32 */
+            ciclo: number | string;
+            inicio: null | components["schemas"]["DataResposta"];
+            fim: null | components["schemas"]["DataResposta"];
+            /** Format: date-time */
+            atualizadoEm: string;
+            progresso: components["schemas"]["ProgressoResposta"];
+        };
         /** @enum {unknown} */
         ModoProgresso: "paginas" | "percentual" | "minutos" | "episodios";
         NovoCicloRequisicao: {
@@ -597,6 +644,19 @@ export interface components {
             /** Format: int32 */
             ano: null | number | string;
             creditoPrincipal: null | string;
+        };
+        ObraItemResposta: {
+            /** Format: uuid */
+            id: string;
+            tipo: components["schemas"]["TipoObra"];
+            titulo: string;
+            /** Format: int32 */
+            ano: null | number | string;
+            creditoPrincipal: null | string;
+            statusValidacao: components["schemas"]["StatusValidacao"];
+            situacaoPublicacao: null | components["schemas"]["SituacaoPublicacao"];
+            generos: string[];
+            temporadas: components["schemas"]["TemporadaCurtaResposta"][];
         };
         ObraResumoResposta: {
             /** Format: uuid */
@@ -702,6 +762,12 @@ export interface components {
         StatusValidacao: "validada" | "pendente" | "rejeitada";
         /** @enum {unknown} */
         Tema: "escuro" | "claro" | "sistema";
+        TemporadaCurtaResposta: {
+            /** Format: int32 */
+            numero: number | string;
+            /** Format: int32 */
+            totalEpisodios: number | string;
+        };
         TemporadaRequisicao: {
             /** Format: int32 */
             numero: number | string;
@@ -847,6 +913,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ListarBiblioteca: {
+        parameters: {
+            query?: {
+                acervo?: string;
+                status?: string;
+                genero?: string;
+                ano?: number | string;
+                ordem?: string;
+                pagina?: number | string;
+                tamanho?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BibliotecaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

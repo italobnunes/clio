@@ -206,3 +206,76 @@ export function lerMinutos(texto: string): number | null {
   const m = /^(\d{1,5})(?:min)?$/.exec(t);
   return m ? Number(m[1]) : null;
 }
+
+// ---------- Biblioteca de Alexandria (1.6) ----------
+
+export type PaginaBiblioteca = components["schemas"]["BibliotecaResposta"];
+export type ItemBiblioteca = components["schemas"]["ItemBibliotecaResposta"];
+export type ObraItem = components["schemas"]["ObraItemResposta"];
+
+/** Abas na ordem de docs/03 §2.1. */
+export const ABAS: StatusRegistro[] = ["em_curso", "em_pausa", "desejado", "concluido", "abandonado"];
+
+export const ROTULO_ABA: Record<StatusRegistro, string> = {
+  em_curso: "Em curso",
+  em_pausa: "Em pausa",
+  desejado: "Desejados",
+  concluido: "Concluídos",
+  abandonado: "Abandonados",
+};
+
+export type Vista = "grade" | "lista";
+export type Ordem = "recentes" | "titulo";
+
+/** Estado da biblioteca na URL: compartilhável, e o voltar do navegador desfaz um filtro. */
+export type FiltrosBiblioteca = {
+  acervo: TipoObra | null;
+  status: StatusRegistro | null;
+  genero: string | null;
+  ano: number | null;
+  ordem: Ordem;
+  vista: Vista;
+  pagina: number;
+};
+
+type Busca = Record<string, string | string[] | undefined>;
+
+function um(valor: string | string[] | undefined): string | null {
+  const v = Array.isArray(valor) ? valor[0] : valor;
+  return v && v.trim() !== "" ? v : null;
+}
+
+export function lerFiltros(busca: Busca, acervos: TipoObra[]): FiltrosBiblioteca {
+  const acervo = um(busca.acervo);
+  const status = um(busca.status);
+  const ano = Number(um(busca.ano));
+  const pagina = Number(um(busca.pagina));
+  return {
+    acervo: acervos.includes(acervo as TipoObra) ? (acervo as TipoObra) : null,
+    status: ABAS.includes(status as StatusRegistro) ? (status as StatusRegistro) : null,
+    genero: um(busca.genero),
+    ano: Number.isInteger(ano) && ano !== 0 ? ano : null,
+    ordem: um(busca.ordem) === "titulo" ? "titulo" : "recentes",
+    vista: um(busca.vista) === "lista" ? "lista" : "grade",
+    pagina: Number.isInteger(pagina) && pagina > 1 ? pagina : 1,
+  };
+}
+
+/** Monta o endereço da biblioteca, omitindo o que é padrão. Trocar um filtro volta à página 1. */
+export function hrefBiblioteca(filtros: FiltrosBiblioteca, mudancas: Partial<FiltrosBiblioteca> = {}): string {
+  const f = { ...filtros, pagina: 1, ...mudancas };
+  const q = new URLSearchParams();
+  if (f.acervo) q.set("acervo", f.acervo);
+  if (f.status) q.set("status", f.status);
+  if (f.genero) q.set("genero", f.genero);
+  if (f.ano !== null) q.set("ano", String(f.ano));
+  if (f.ordem !== "recentes") q.set("ordem", f.ordem);
+  if (f.vista !== "grade") q.set("vista", f.vista);
+  if (f.pagina > 1) q.set("pagina", String(f.pagina));
+  const texto = q.toString();
+  return texto ? `/?${texto}` : "/";
+}
+
+export function temporadasDe(obra: ObraItem): TemporadaSimples[] {
+  return obra.temporadas.map((t) => ({ numero: Number(t.numero), totalEpisodios: Number(t.totalEpisodios) }));
+}

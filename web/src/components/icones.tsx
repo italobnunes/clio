@@ -4,7 +4,9 @@ import {
   Feather,
   Layers,
   Landmark,
+  LayoutGrid,
   LibraryBig,
+  List,
   LogOut,
   MapPinOff,
   Plus,
@@ -34,6 +36,8 @@ export const Icones = {
   naoEncontrado: MapPinOff,
   remover: X,
   adicionar: Plus,
+  grade: LayoutGrid,
+  lista: List,
   // Acervos (docs/02, mapa de ícones)
   livro: Scroll, // rolo (Rolos de Pergaminho)
   filme: Drama, // máscara teatral (Anfiteatro)

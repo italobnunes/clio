@@ -27,8 +27,8 @@ export type AcoesProgresso = {
   onAtualizar: (valor: number, modo: ModoProgresso | null, totalPaginas: number | null, aviso: string) => void;
   /** Concluir hoje, num toque ("Assisti", "Ficar em dia"). */
   onConcluirHoje: () => void;
-  /** Abrir o painel de conclusão com data. */
-  onAbrirConcluir: () => void;
+  /** Abrir o painel de conclusão com data. Sem ele (progresso rápido), conclui hoje. */
+  onAbrirConcluir?: () => void;
 };
 
 /**
@@ -42,7 +42,8 @@ export function PainelProgresso({
   situacao,
   acoes,
 }: {
-  registro: Registro;
+  // O registro completo (página da obra) ou um item da biblioteca: só estes campos importam.
+  registro: Pick<Registro, "status" | "progresso" | "atualizadoEm">;
   tipo: TipoObra;
   temporadas: TemporadaSimples[];
   situacao: SituacaoPublicacao | null;
@@ -82,9 +83,13 @@ export function PainelProgresso({
             <Button size="sm" disabled={acoes.pendente} onClick={acoes.onConcluirHoje}>
               Ficar em dia
             </Button>
-          ) : (
+          ) : acoes.onAbrirConcluir ? (
             <Button size="sm" disabled={acoes.pendente} onClick={acoes.onAbrirConcluir}>
               Concluir…
+            </Button>
+          ) : (
+            <Button size="sm" disabled={acoes.pendente} onClick={acoes.onConcluirHoje}>
+              Concluir hoje
             </Button>
           )}
         </div>
