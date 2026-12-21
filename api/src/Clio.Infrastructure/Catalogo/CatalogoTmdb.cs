@@ -14,10 +14,11 @@ namespace Clio.Infrastructure.Catalogo;
 /// visível; dados guardados por no máximo 6 meses (ver Obra.SincronizadaEm). O ID externo
 /// leva o acervo ("filme/603", "serie/1399"), porque filmes e séries têm numerações próprias.
 /// </summary>
-public sealed class CatalogoTmdb(HttpClient http, IOptions<OpcoesCatalogos> opcoes, IMemoryCache cache) : ICatalogoExterno
+public sealed class CatalogoTmdb(HttpClient http, IOptions<OpcoesCatalogos> opcoes, IMemoryCache cache, TimeProvider relogio) : ICatalogoExterno
 {
     private const int PorAcervo = 6;
     private const int MaximoElenco = 5;
+    private const int MaximoLancamentos = 20;
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
     private OpcoesTmdb Tmdb => opcoes.Value.Tmdb;
@@ -58,6 +59,52 @@ public sealed class CatalogoTmdb(HttpClient http, IOptions<OpcoesCatalogos> opco
         return [.. (pagina?.Results ?? []).Take(PorAcervo).Select(s => new ObraExterna(
             Fonte, $"serie/{s.Id}", TipoObra.Serie, TextoExterno.Limpar(s.Name) ?? "", TextoExterno.Limpar(s.OriginalName), Ano(s.FirstAirDate), null, Poster(s.PosterPath)))
             .Where(o => o.Titulo.Length > 0)];
+    }
+
+    /// <summary>
+    /// Estreias dos últimos dias (filmes lançados no Brasil, no cinema ou no streaming; séries pela
+    /// primeira exibição), das mais populares para as menos. Fica em cache por horas: muda pouco.
+    /// </summary>
+    public async Task<IReadOnlyList<ObraExterna>> LancamentosAsync(TipoObra tipo, CancellationToken ct)
+    {
+        if (!Tipos.Contains(tipo))
+        {
+            return [];
+        }
+
+        var hoje = DateOnly.FromDateTime(relogio.GetUtcNow().UtcDateTime);
+        var chave = $"tmdb|lancamentos|{tipo}|{hoje:yyyy-MM-dd}";
+        if (cache.TryGetValue(chave, out IReadOnlyList<ObraExterna>? guardadas) && guardadas is not null)
+        {
+            return guardadas;
+        }
+
+        var de = hoje.AddDays(-opcoes.Value.DiasLancamentos).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        // Relançamentos no Brasil contam como estreia lá; a primeira estreia no mundo também precisa ser recente.
+        var estreiaMundial = hoje.AddDays(-opcoes.Value.DiasLancamentos - 180).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var ate = hoje.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        IReadOnlyList<ObraExterna> obras;
+        if (tipo == TipoObra.Filme)
+        {
+            var pagina = await http.GetFromJsonAsync<Pagina<FilmeResumo>>(
+                $"discover/movie?language={Tmdb.Idioma}&region=BR&watch_region=BR&with_release_type=2|3|4&release_date.gte={de}&release_date.lte={ate}&primary_release_date.gte={estreiaMundial}" +
+                "&sort_by=popularity.desc&include_adult=false&include_video=false", Json, ct);
+            obras = [.. (pagina?.Results ?? []).Select(f => new ObraExterna(
+                Fonte, $"filme/{f.Id}", TipoObra.Filme, TextoExterno.Limpar(f.Title) ?? "", TextoExterno.Limpar(f.OriginalTitle), Ano(f.ReleaseDate), null, Poster(f.PosterPath)))
+                .Where(o => o.Titulo.Length > 0 && o.Capa is not null).Take(MaximoLancamentos)];
+        }
+        else
+        {
+            var pagina = await http.GetFromJsonAsync<Pagina<SerieResumo>>(
+                $"discover/tv?language={Tmdb.Idioma}&first_air_date.gte={de}&first_air_date.lte={ate}" +
+                "&sort_by=popularity.desc&include_adult=false&include_null_first_air_dates=false", Json, ct);
+            obras = [.. (pagina?.Results ?? []).Select(s => new ObraExterna(
+                Fonte, $"serie/{s.Id}", TipoObra.Serie, TextoExterno.Limpar(s.Name) ?? "", TextoExterno.Limpar(s.OriginalName), Ano(s.FirstAirDate), null, Poster(s.PosterPath)))
+                .Where(o => o.Titulo.Length > 0 && o.Capa is not null).Take(MaximoLancamentos)];
+        }
+
+        cache.Set(chave, obras, TimeSpan.FromMinutes(opcoes.Value.MinutosCacheLancamentos));
+        return obras;
     }
 
     public async Task<DetalheExterno?> ObterAsync(string idExterno, CancellationToken ct)

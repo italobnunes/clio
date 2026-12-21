@@ -342,6 +342,10 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(60)")
                         .HasColumnName("nome_exibicao");
 
+                    b.Property<DateTimeOffset?>("OnboardingConcluidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("onboarding_concluido_em");
+
                     b.Property<DateTimeOffset>("TermosAceitosEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("termos_aceitos_em");

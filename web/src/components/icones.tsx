@@ -1,4 +1,5 @@
 import {
+  Check,
   Compass,
   Download,
   Drama,
@@ -60,6 +61,7 @@ export const Icones = {
   lista: List,
   pergaminho: ScrollText, // rolo desenrolado na vertical (Pergaminho do Tempo)
   baixar: Download,
+  concluido: Check,
   clepsidra: Hourglass, // provisório: o desenho definitivo é uma clepsidra (relógio de água)
   // Acervos (docs/02, mapa de ícones)
   livro: Scroll, // rolo (Rolos de Pergaminho)

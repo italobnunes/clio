@@ -24,16 +24,32 @@ internal static class ContaEndpoints
 
             var linha = await db.Perfis
                 .Where(p => p.UsuarioId == id)
-                .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new { u.Id, u.Email, p.NomeExibicao, p.FusoHorario, p.AvatarVersao })
+                .Join(db.Users, p => p.UsuarioId, u => u.Id, (p, u) => new { u.Id, u.Email, p.NomeExibicao, p.FusoHorario, p.AvatarVersao, p.OnboardingConcluidoEm })
                 .SingleOrDefaultAsync(ct);
 
             return linha is null
                 ? TypedResults.Unauthorized()
                 : TypedResults.Ok(new EuResposta(
-                    linha.Id, linha.Email!, linha.NomeExibicao, linha.FusoHorario, ImagemResposta.De(urls.Avatar(linha.Id, linha.AvatarVersao))));
+                    linha.Id, linha.Email!, linha.NomeExibicao, linha.FusoHorario, ImagemResposta.De(urls.Avatar(linha.Id, linha.AvatarVersao)),
+                    linha.OnboardingConcluidoEm is null));
         })
         .WithName("ObterEu")
         .WithSummary("Dados da conta autenticada.");
+
+        eu.MapPost("/onboarding/concluir", async Task<Results<NoContent, UnauthorizedHttpResult>> (
+            ClaimsPrincipal principal, ClioDbContext db, TimeProvider relogio, CancellationToken ct) =>
+        {
+            if (UsuarioId(principal) is not { } id || await db.Perfis.SingleOrDefaultAsync(p => p.UsuarioId == id, ct) is not { } perfil)
+            {
+                return TypedResults.Unauthorized();
+            }
+
+            perfil.ConcluirOnboarding(relogio.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+            return TypedResults.NoContent();
+        })
+        .WithName("ConcluirOnboarding")
+        .WithSummary("Marca as boas-vindas como feitas (ou puladas); a conta deixa de ser levada a elas.");
 
         eu.MapGet("/preferencias", async Task<Results<Ok<PreferenciasResposta>, UnauthorizedHttpResult>> (
             ClaimsPrincipal principal, ClioDbContext db, CancellationToken ct) =>
@@ -100,7 +116,8 @@ internal static class ContaEndpoints
         Guid.TryParse(principal.FindFirstValue("sub"), out var id) ? id : null;
 }
 
-internal sealed record EuResposta(Guid Id, string Email, string NomeExibicao, string FusoHorario, ImagemResposta? Avatar);
+/// <summary><c>onboardingPendente</c>: conta nova que ainda não passou pelas boas-vindas (docs/03 §2.10).</summary>
+internal sealed record EuResposta(Guid Id, string Email, string NomeExibicao, string FusoHorario, ImagemResposta? Avatar, bool OnboardingPendente);
 
 internal sealed record PreferenciasResposta(Tema Tema, ModoSpoiler ModoSpoiler)
 {

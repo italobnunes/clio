@@ -57,6 +57,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/museion/lancamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Estreias recentes das fontes externas, das mais populares para as menos, com a obra do Clio e o status na biblioteca quando já existem.
+         * @description acervo: filme ou serie, opcional (sem ele, os dois intercalados). Livros não têm lançamentos por enquanto.
+         */
+        get: operations["ListarLancamentos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/obras/{obraId}/registro": {
         parameters: {
             query?: never;
@@ -442,6 +462,23 @@ export interface paths {
         get: operations["ObterEu"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/eu/onboarding/concluir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Marca as boas-vindas como feitas (ou puladas); a conta deixa de ser levada a elas. */
+        post: operations["ConcluirOnboarding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1122,6 +1159,7 @@ export interface components {
             nomeExibicao: string;
             fusoHorario: string;
             avatar: null | components["schemas"]["ImagemResposta"];
+            onboardingPendente: boolean;
         };
         EventoStatusResposta: {
             de: null | components["schemas"]["StatusRegistro"];
@@ -1210,10 +1248,24 @@ export interface components {
             aclamado: boolean;
             progresso: components["schemas"]["ProgressoResposta"];
         };
+        LancamentoResposta: {
+            obra: components["schemas"]["ObraExternaResposta"];
+            /** Format: uuid */
+            obraId: null | string;
+            biblioteca: null | components["schemas"]["NaBibliotecaResposta"];
+        };
+        LancamentosResposta: {
+            situacao: components["schemas"]["SituacaoExterna"];
+            acervos: components["schemas"]["TipoObra"][];
+            itens: components["schemas"]["LancamentoResposta"][];
+        };
         /** @enum {unknown} */
         ModoProgresso: "paginas" | "percentual" | "minutos" | "episodios";
         /** @enum {unknown} */
         ModoSpoiler: "auto_concluidas" | "sempre_ocultar" | "nunca_ocultar";
+        NaBibliotecaResposta: {
+            status: components["schemas"]["StatusRegistro"];
+        };
         NotaRequisicao: {
             /** Format: double */
             nota: null | number | string;
@@ -1557,6 +1609,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BuscaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarLancamentos: {
+        parameters: {
+            query?: {
+                acervo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LancamentosResposta"];
                 };
             };
             /** @description Bad Request */
@@ -2444,6 +2527,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EuResposta"];
                 };
+            };
+        };
+    };
+    ConcluirOnboarding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

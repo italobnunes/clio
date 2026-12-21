@@ -34,11 +34,17 @@ public sealed class CatalogosTests
 
     private static readonly IOptions<OpcoesCatalogos> Opcoes = Options.Create(new OpcoesCatalogos());
 
+    /// <summary>Relógio parado em 21/12/2026, para as datas dos lançamentos.</summary>
+    private sealed class RelogioFixo : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+    }
+
     private static (CatalogoTmdb, HttpGravado) Tmdb(Dictionary<string, string> respostas)
     {
         var http = new HttpGravado(respostas);
         return (new CatalogoTmdb(new HttpClient(http) { BaseAddress = new Uri("https://api.themoviedb.org/3/") }, Opcoes,
-            new MemoryCache(new MemoryCacheOptions())), http);
+            new MemoryCache(new MemoryCacheOptions()), new RelogioFixo()), http);
     }
 
     private static (CatalogoOpenLibrary, HttpGravado) OpenLibrary(Dictionary<string, string> respostas)
@@ -77,6 +83,37 @@ public sealed class CatalogosTests
 
         await tmdb.BuscarAsync("matrix", TipoObra.Serie, Ct);
         Assert.Equal("/3/search/tv", http.Pedidos[^1].Split('?')[0]);
+    }
+
+    [Fact]
+    public async Task Tmdb_lancamentos_dos_ultimos_60_dias_sem_os_sem_poster_e_em_cache()
+    {
+        var (tmdb, http) = Tmdb(new()
+        {
+            ["/3/discover/movie"] = """
+                {"page":1,"results":[
+                  {"id":10,"title":"Estreia","original_title":"Premiere","release_date":"2026-12-10","poster_path":"/e.jpg"},
+                  {"id":11,"title":"Sem pôster","original_title":"No poster","release_date":"2026-12-01","poster_path":null}]}
+                """,
+            ["/3/discover/tv"] = """
+                {"page":1,"results":[{"id":20,"name":"Série nova","original_name":"New show","first_air_date":"2026-11-02","poster_path":"/s.jpg"}]}
+                """,
+        });
+
+        var filmes = await tmdb.LancamentosAsync(TipoObra.Filme, Ct);
+        var series = await tmdb.LancamentosAsync(TipoObra.Serie, Ct);
+
+        Assert.Equal(["filme/10"], filmes.Select(o => o.IdExterno));
+        Assert.Equal(["serie/20"], series.Select(o => o.IdExterno));
+        Assert.Contains("release_date.gte=2026-10-22", http.Pedidos[0], StringComparison.Ordinal);
+        Assert.Contains("release_date.lte=2026-12-21", http.Pedidos[0], StringComparison.Ordinal);
+        Assert.Contains("region=BR", http.Pedidos[0], StringComparison.Ordinal);
+        Assert.Contains("primary_release_date.gte=2026-04-25", http.Pedidos[0], StringComparison.Ordinal);
+        Assert.Contains("first_air_date.gte=2026-10-22", http.Pedidos[1], StringComparison.Ordinal);
+
+        await tmdb.LancamentosAsync(TipoObra.Filme, Ct);
+        Assert.Equal(2, http.Pedidos.Count);
+        Assert.Empty(await tmdb.LancamentosAsync(TipoObra.Livro, Ct));
     }
 
     [Fact]

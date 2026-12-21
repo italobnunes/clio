@@ -49,6 +49,8 @@ O nome vem do *Museion* de Alexandria, a "casa das musas" que abrigava a Bibliot
 | Em alta na comunidade · melhores avaliados | agregados anônimos [D8] | Fase 3 |
 | Listas públicas em destaque | listas públicas | Fase 3 |
 
+*Implementado na 1.13:* `/catalogo` mostra "Continue de onde parou" (o que está em curso, com progresso rápido, ou um convite para registrar) e "Lançamentos" (`GET /v1/museion/lancamentos`: filmes e séries intercalados). Cada lançamento mostra o status se já está na biblioteca; um clique abre a obra, trazendo-a da fonte se ainda não está no Clio. "Ver tudo" abre `/catalogo/lancamentos`, um acervo por vez (Filmes, Séries), com o acervo na URL. Sem o TMDB configurado, o trilho não aparece.
+
 ### 2.4 Busca (global)
 Resultados agrupados: obras (catálogo local + externo), minha biblioteca, listas públicas, pessoas (autores/diretores), usuários e tópicos (estes dois a partir da fase 3). Filtros: tipo de mídia, gênero, ano, nota da comunidade, status no meu acervo. Buscas recentes e sugestões enquanto digita. Quando a obra não é encontrada: **"Cadastrar manualmente"**.
 
@@ -85,6 +87,8 @@ Conta (e-mail, senha, logins vinculados) · Perfil · Privacidade (toggles por s
 3. Ou adicionar rapidamente 5 obras que marcaram você.
 4. Meta anual por acervo (opcional, pode pular).
 5. Tema.
+
+*Implementado na 1.13 (sem o passo 2, a importação, que é da fase 2):* `/boas-vindas`, em três passos com o passo na URL: obras marcantes (busca local e externa; cada obra entra já concluída, com o ano como data aproximada; sugestão de 5, sem mínimo), meta anual e tema. "Pular tudo" e "Abrir minha biblioteca" marcam `perfis.onboarding_concluido_em` (`POST /v1/eu/onboarding/concluir`; `GET /v1/eu` devolve `onboardingPendente`). A conta nova chega lá quando abre a biblioteca vazia, uma vez só; contas criadas antes da 1.13 contam como já feitas.
 
 ### 2.11 Outras telas
 Central de notificações · Painel de moderação (fase 3) · Regras da comunidade · Termos e privacidade · Erro e offline.

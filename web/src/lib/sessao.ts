@@ -11,6 +11,8 @@ export type UsuarioAtual = {
   email: string;
   nomeExibicao: string;
   avatar: Imagem | null;
+  /** Conta nova que ainda não passou pelas boas-vindas (docs/03 §2.10). */
+  onboardingPendente: boolean;
 };
 
 /** Grava a sessão em cookies httpOnly. Só funciona em Server Actions e Route Handlers. */
@@ -57,7 +59,7 @@ export async function usuarioAtual(): Promise<UsuarioAtual | null> {
   const { data } = await cliente.GET("/v1/eu").catch(() => ({ data: undefined }));
   if (!data) return null;
 
-  return { id: data.id, email: data.email, nomeExibicao: data.nomeExibicao, avatar: data.avatar };
+  return { id: data.id, email: data.email, nomeExibicao: data.nomeExibicao, avatar: data.avatar, onboardingPendente: data.onboardingPendente };
 }
 
 /**

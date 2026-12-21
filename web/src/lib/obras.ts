@@ -69,3 +69,9 @@ export function plural(n: number, singular: string, pluralForma: string) {
 export function descreverResumo(obra: ObraResumo): string {
   return [obra.creditoPrincipal, formatarAno(obra.ano)].filter(Boolean).join(" · ");
 }
+
+export type Lancamento = components["schemas"]["LancamentoResposta"];
+export type Lancamentos = components["schemas"]["LancamentosResposta"];
+
+/** Nome curto do tipo de obra, para legendas ("Filme · 2026"). */
+export const ROTULO_TIPO: Record<TipoObra, string> = { livro: "Livro", filme: "Filme", serie: "Série" };

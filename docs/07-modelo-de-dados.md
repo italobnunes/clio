@@ -61,7 +61,7 @@
 
 ## Pessoas e conta
 
-**perfil**: usuario_id, username, nome_exibicao, avatar, bio, fuso_horario, publico, flags_visibilidade, participa_ranking, papel★ (`usuario | moderador | admin`), obras_destaque★ (até 4), regras_aceitas_em★, termos_aceitos_em★, declarou_maioridade_16_em★.
+**perfil**: usuario_id, username, nome_exibicao, avatar, bio, fuso_horario, publico, flags_visibilidade, participa_ranking, papel★ (`usuario | moderador | admin`), obras_destaque★ (até 4), regras_aceitas_em★, termos_aceitos_em★, declarou_maioridade_16_em★, onboarding_concluido_em★ (nula = ainda não passou pelas boas-vindas).
 
 **preferencias** ★: usuario_id, tema, modo_spoiler (`auto_concluidas | sempre_ocultar | nunca_ocultar`), idioma, notificacoes (por tipo × canal).
 

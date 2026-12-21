@@ -11,6 +11,12 @@ public sealed class OpcoesCatalogos
 
     /// <summary>Quanto tempo uma busca externa fica em cache (mesma fonte, acervo e termo).</summary>
     public int MinutosCacheBusca { get; set; } = 10;
+
+    /// <summary>Janela do trilho Lançamentos: estreias dos últimos N dias.</summary>
+    public int DiasLancamentos { get; set; } = 60;
+
+    /// <summary>Quanto tempo os lançamentos ficam em cache (a lista muda pouco ao longo do dia).</summary>
+    public int MinutosCacheLancamentos { get; set; } = 360;
 }
 
 public sealed class OpcoesTmdb

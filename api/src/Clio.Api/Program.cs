@@ -65,6 +65,7 @@ v1.MapContaEndpoints();
 v1.MapMinhaContaEndpoints();
 v1.MapObrasEndpoints();
 v1.MapBuscaEndpoints();
+v1.MapMuseionEndpoints();
 v1.MapRegistrosEndpoints();
 v1.MapBibliotecaEndpoints();
 v1.MapAnotacoesEndpoints();

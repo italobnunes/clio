@@ -32,4 +32,11 @@ public interface ICatalogoExterno
 
     /// <summary>Detalhe completo para importar; nulo se a fonte não conhece o ID.</summary>
     Task<DetalheExterno?> ObterAsync(string idExterno, CancellationToken ct);
+
+    /// <summary>
+    /// Lançamentos recentes do acervo, os mais populares primeiro (trilho do Museion, docs/03 §2.3).
+    /// Fonte sem um feed confiável de lançamentos não devolve nada.
+    /// </summary>
+    Task<IReadOnlyList<ObraExterna>> LancamentosAsync(TipoObra tipo, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ObraExterna>>([]);
 }

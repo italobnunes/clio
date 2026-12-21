@@ -103,6 +103,7 @@ public static class DependencyInjection
         services.AddScoped<ServicoAutenticacao>();
         services.AddScoped<Obras.ServicoObras>();
         services.AddScoped<Busca.ServicoBusca>();
+        services.AddScoped<Catalogo.ServicoLancamentos>();
         services.AddScoped<Biblioteca.ServicoRegistros>();
         services.AddScoped<Biblioteca.ServicoBiblioteca>();
         services.AddScoped<Biblioteca.ServicoAnotacoes>();

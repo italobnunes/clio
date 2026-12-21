@@ -11,24 +11,37 @@ import { salvarMeta } from "./acoes-metas";
 type MetaAcervo = { tipo: TipoObra; nome: string; meta: number | null };
 
 /** Metas do ano por acervo (D15): cada uma opcional, de 1 a 1000 ciclos concluídos. */
-export function EditorMetas({ ano, acervos, editavel }: { ano: number; acervos: MetaAcervo[]; editavel: boolean }) {
-  const [aberto, setAberto] = useState(false);
+/** `sempreAberto`: sem o botão de abrir e fechar (nas boas-vindas, onde a meta é o próprio passo). */
+export function EditorMetas({
+  ano,
+  acervos,
+  editavel,
+  sempreAberto = false,
+}: {
+  ano: number;
+  acervos: MetaAcervo[];
+  editavel: boolean;
+  sempreAberto?: boolean;
+}) {
+  const [aberto, setAberto] = useState(sempreAberto);
   const idPainel = useId();
   if (!editavel) return null;
 
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4">
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="self-start"
-        aria-expanded={aberto}
-        aria-controls={idPainel}
-        onClick={() => setAberto((a) => !a)}
-      >
-        {acervos.some((a) => a.meta !== null) ? `Metas de ${ano}` : `Definir metas de ${ano}`}
-      </Button>
+    <div className={cn("flex flex-col gap-3", !sempreAberto && "border-t border-border pt-4")}>
+      {!sempreAberto && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          aria-expanded={aberto}
+          aria-controls={idPainel}
+          onClick={() => setAberto((a) => !a)}
+        >
+          {acervos.some((a) => a.meta !== null) ? `Metas de ${ano}` : `Definir metas de ${ano}`}
+        </Button>
+      )}
       <div id={idPainel} hidden={!aberto} className="flex flex-col gap-3">
         <p className="text-sm text-text-secondary">
           Quantas obras concluir em {ano}, por acervo. Releituras contam. Deixe em branco para não ter meta.

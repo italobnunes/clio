@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { EstadoVazio } from "@/components/estado-vazio";
 import { Icones } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { obterAcervos } from "@/lib/acervos";
+import { usuarioAtual } from "@/lib/sessao";
 import {
   ABAS,
   ROTULO_ABA,
@@ -62,7 +64,11 @@ async function Conteudo({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
 
   const total = ABAS.reduce((soma, s) => soma + contagemDe(pagina!, s), 0);
   const semFiltro = filtros.genero === null && filtros.ano === null && filtros.nota === null && filtros.consumo === null && !filtros.favoritos;
-  if (total === 0 && semFiltro && filtros.acervo === null) return <BibliotecaVazia />;
+  if (total === 0 && semFiltro && filtros.acervo === null) {
+    // Conta nova, de biblioteca vazia: vai para as boas-vindas (docs/03 §2.10), uma vez só.
+    if ((await usuarioAtual())?.onboardingPendente) redirect("/boas-vindas");
+    return <BibliotecaVazia />;
+  }
 
   // A faixa "Continue de onde parou" aparece fora da aba Em curso, que já é ela.
   const emCurso = status === "em_curso" ? null : await listarBiblioteca({ ...filtros, genero: null, ano: null, nota: null, consumo: null, favoritos: false, ordem: "recentes", pagina: 1 }, "em_curso", 12);

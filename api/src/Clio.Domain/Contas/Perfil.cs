@@ -24,6 +24,9 @@ public sealed class Perfil
     public DateTimeOffset TermosAceitosEm { get; private set; }
     public DateTimeOffset CriadoEm { get; private set; }
 
+    /// <summary>Quando a pessoa terminou (ou pulou) o onboarding (docs/03 §2.10); nulo = ainda não passou por ele.</summary>
+    public DateTimeOffset? OnboardingConcluidoEm { get; private set; }
+
     public static Perfil Criar(Guid usuarioId, string nomeExibicao, DateTimeOffset agora)
     {
         var nome = NormalizarNome(nomeExibicao);
@@ -61,6 +64,9 @@ public sealed class Perfil
 
         NomeExibicao = nome;
     }
+
+    /// <summary>Marca o onboarding como feito. Repetir não muda a data.</summary>
+    public void ConcluirOnboarding(DateTimeOffset agora) => OnboardingConcluidoEm ??= agora;
 
     /// <summary>Fuso IANA (ex.: America/Sao_Paulo). Quem chama valida se o fuso existe.</summary>
     public void DefinirFuso(string fuso) => FusoHorario = fuso;
