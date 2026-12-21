@@ -33,6 +33,8 @@ Nome temático como rótulo principal **+** descritor funcional como apoio. Na t
 ### 2.2 O Pergaminho do Tempo
 Linha do tempo vertical estilizada como pergaminho iluminado: uma faixa contínua (`timeline-band`) com filete dourado nas laterais. Mostra os **ciclos concluídos**, então releituras aparecem de novo e com a sua data (corrige E6). Cada entrada traz capa em miniatura, título em Cormorant, data, estrelas e um selo "releitura" quando for o caso. Marcadores de mês e ano em Cinzel, como cabeçalhos de capítulo. Carregamento incremental por ano. Filtro por acervo.
 
+*Implementado na 1.11:* rota `/pergaminho` (atalho no seletor de exibição da Biblioteca, que leva o acervo junto), com acervo e ano na URL. Abre no ano mais recente com conclusões; "Continuar para 2019" traz o ano seguinte abaixo, e a lista de anos permite ir direto a um. Meses em ordem decrescente; o que só tem mês fica no fim do mês, e o que só tem ano fica num grupo "Em algum momento de 2019" no fim do ano. No mesmo dia, a releitura vem antes da leitura anterior. Selos "releitura" (livros), "reassistida" (filmes e séries) e "em dia" (série reaberta por novidade, que conta pela última vez que ficou em dia).
+
 ### 2.3 Museion (Catálogo)
 O nome vem do *Museion* de Alexandria, a "casa das musas" que abrigava a Biblioteca. A aba continua com o rótulo curto "Catálogo" e o `aria-label` "Catálogo". Trilhos horizontais, cada um com "ver tudo". **A ordem depende da fase** (corrige E12):
 

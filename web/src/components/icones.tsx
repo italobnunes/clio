@@ -9,8 +9,10 @@ import {
   List,
   LogOut,
   MapPinOff,
+  Hourglass,
   Plus,
   Scroll,
+  ScrollText,
   Search,
   Stamp,
   Star,
@@ -55,6 +57,8 @@ export const Icones = {
   imagem: ImageUp,
   grade: LayoutGrid,
   lista: List,
+  pergaminho: ScrollText, // rolo desenrolado na vertical (Pergaminho do Tempo)
+  clepsidra: Hourglass, // provisório: o desenho definitivo é uma clepsidra (relógio de água)
   // Acervos (docs/02, mapa de ícones)
   livro: Scroll, // rolo (Rolos de Pergaminho)
   filme: Drama, // máscara teatral (Anfiteatro)

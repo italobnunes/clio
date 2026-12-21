@@ -8,16 +8,20 @@ import { Button } from "@/components/ui/button";
 import { exigirUsuario } from "@/lib/sessao";
 import { sair } from "../../(conta)/acoes";
 import { EditorAvatar } from "./editor-avatar";
+import { Clepsidra } from "./clepsidra";
 
 export const metadata: Metadata = { title: "Perfil" };
 
-/** Perfil (docs/03 §2.8). Clepsidra e Coroas chegam com as entregas 1.11 e a fase 4. */
+/** Perfil (docs/03 §2.8): conta e Clepsidra mínima. As Coroas chegam na fase 4. */
 export default function PaginaPerfil() {
   return (
     <>
       <CabecalhoPagina titulo="Perfil" subtitulo="Você" />
       <Suspense fallback={<div className="h-28 animate-pulse rounded-lg bg-surface" aria-hidden />}>
         <CartaoConta />
+      </Suspense>
+      <Suspense fallback={<div className="h-56 animate-pulse rounded-lg bg-surface" aria-hidden />}>
+        <Clepsidra />
       </Suspense>
       <nav aria-label="Conta" className="flex flex-col gap-2 sm:flex-row">
         <Button asChild variant="outline">

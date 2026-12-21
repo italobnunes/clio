@@ -198,6 +198,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/pergaminho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ciclos concluídos de um ano, do mais recente ao mais antigo.
+         * @description ano: o ano a mostrar (vazio = o mais recente com conclusões). acervo: livro, filme ou serie (vazio = todos). Cada entrada é um ciclo concluído: releituras aparecem de novo, cada uma na sua data. Séries reabertas por novidade contam pela última vez que ficaram em dia (emDia). anos lista os anos com conclusões, para carregar o próximo.
+         */
+        get: operations["ObterPergaminho"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/clepsidra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ciclos concluídos no ano por acervo, com a meta de cada um (ano vazio = o atual, no fuso do perfil). */
+        get: operations["ObterClepsidra"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/cadastro": {
         parameters: {
             query?: never;
@@ -649,6 +686,24 @@ export interface paths {
         patch: operations["EditarAnotacao"];
         trace?: never;
     };
+    "/v1/metas/{ano}/{acervo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Cria ou troca a meta do acervo no ano (este ano ou o próximo; alvo de 1 a 1000 ciclos). Devolve a Clepsidra do ano. */
+        put: operations["DefinirMeta"];
+        post?: never;
+        /** Tira a meta do acervo no ano (este ano ou o próximo). Devolve a Clepsidra do ano. */
+        delete: operations["RemoverMeta"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -747,6 +802,13 @@ export interface components {
             motivoAbandono: null | string;
             ondeConsumiu: string[];
         };
+        ClepsidraResposta: {
+            /** Format: int32 */
+            ano: number | string;
+            /** Format: int32 */
+            anoAtual: number | string;
+            acervos: components["schemas"]["TotalAcervoResposta"][];
+        };
         ContagemStatusResposta: {
             status: components["schemas"]["StatusRegistro"];
             /** Format: int32 */
@@ -771,6 +833,10 @@ export interface components {
             valor: string;
             precisao: components["schemas"]["PrecisaoData"];
         };
+        DefinirMetaRequisicao: {
+            /** Format: int32 */
+            alvo: number | string;
+        };
         EditarAnotacaoRequisicao: {
             texto: null | string;
             spoiler: null | boolean;
@@ -778,6 +844,21 @@ export interface components {
         };
         EmailRequisicao: {
             email: string;
+        };
+        EntradaPergaminhoResposta: {
+            /** Format: uuid */
+            cicloId: string;
+            /** Format: uuid */
+            registroId: string;
+            obra: components["schemas"]["ObraPergaminhoResposta"];
+            /** Format: int32 */
+            ciclo: number | string;
+            data: components["schemas"]["DataResposta"];
+            releitura: boolean;
+            emDia: boolean;
+            /** Format: double */
+            nota: null | number | string;
+            favorito: boolean;
         };
         EntrarRequisicao: {
             email: string;
@@ -954,6 +1035,15 @@ export interface components {
             temporadas: components["schemas"]["TemporadaCurtaResposta"][];
             capa: null | components["schemas"]["ImagemResposta"];
         };
+        ObraPergaminhoResposta: {
+            /** Format: uuid */
+            id: string;
+            tipo: components["schemas"]["TipoObra"];
+            titulo: string;
+            /** Format: int32 */
+            ano: null | number | string;
+            capa: null | components["schemas"]["ImagemResposta"];
+        };
         ObraResumoResposta: {
             /** Format: uuid */
             id: string;
@@ -971,6 +1061,12 @@ export interface components {
         };
         /** @enum {unknown} */
         PapelCredito: "autor" | "tradutor" | "ilustrador" | "diretor" | "roteirista" | "criador" | "elenco";
+        PergaminhoResposta: {
+            /** Format: int32 */
+            ano: number | string;
+            entradas: components["schemas"]["EntradaPergaminhoResposta"][];
+            anos: (number | string)[];
+        };
         PontoRitmoResposta: {
             /** Format: date-time */
             em: string;
@@ -1116,6 +1212,13 @@ export interface components {
             tokenRenovacao: string;
             /** Format: date-time */
             renovacaoExpiraEm: string;
+        };
+        TotalAcervoResposta: {
+            acervo: components["schemas"]["TipoObra"];
+            /** Format: int32 */
+            concluidos: number | string;
+            /** Format: int32 */
+            meta: null | number | string;
         };
         TransicaoRequisicao: {
             para: components["schemas"]["StatusRegistro"];
@@ -1589,6 +1692,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ObterPergaminho: {
+        parameters: {
+            query?: {
+                ano?: number | string;
+                acervo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PergaminhoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ObterClepsidra: {
+        parameters: {
+            query?: {
+                ano?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClepsidraResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };
@@ -2796,6 +2962,74 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DefinirMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ano: number;
+                acervo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinirMetaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClepsidraResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoverMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ano: number;
+                acervo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClepsidraResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

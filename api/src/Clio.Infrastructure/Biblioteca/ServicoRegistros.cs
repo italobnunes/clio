@@ -175,15 +175,5 @@ public sealed class ServicoRegistros(ClioDbContext db, TimeProvider relogio)
             .SingleOrDefaultAsync(ct);
 
     /// <summary>"Hoje" no fuso da pessoa: datas de início e término são do calendário dela.</summary>
-    private async Task<DateOnly> HojeAsync(Guid usuarioId, CancellationToken ct)
-    {
-        var fuso = await db.Perfis.Where(p => p.UsuarioId == usuarioId).Select(p => p.FusoHorario).SingleOrDefaultAsync(ct)
-            ?? Perfil.FusoPadrao;
-        if (!TimeZoneInfo.TryFindSystemTimeZoneById(fuso, out var zona))
-        {
-            zona = TimeZoneInfo.FindSystemTimeZoneById(Perfil.FusoPadrao);
-        }
-
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), zona).DateTime);
-    }
+    private Task<DateOnly> HojeAsync(Guid usuarioId, CancellationToken ct) => new Calendario(db, relogio).HojeAsync(usuarioId, ct);
 }

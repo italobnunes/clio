@@ -382,6 +382,38 @@ namespace Clio.Infrastructure.Persistence.Migrations
                     b.ToTable("preferencias", (string)null);
                 });
 
+            modelBuilder.Entity("Clio.Domain.Estatisticas.Meta", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<int>("Ano")
+                        .HasColumnType("integer")
+                        .HasColumnName("ano");
+
+                    b.Property<string>("Acervo")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("acervo");
+
+                    b.Property<int>("Alvo")
+                        .HasColumnType("integer")
+                        .HasColumnName("alvo");
+
+                    b.Property<DateTimeOffset>("AtualizadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizada_em");
+
+                    b.HasKey("UsuarioId", "Ano", "Acervo")
+                        .HasName("pk_metas");
+
+                    b.ToTable("metas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_metas_alvo", "alvo BETWEEN 1 AND 1000");
+                        });
+                });
+
             modelBuilder.Entity("Clio.Domain.Obras.Genero", b =>
                 {
                     b.Property<int>("Id")
@@ -1165,6 +1197,16 @@ namespace Clio.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_preferencias_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("Clio.Domain.Estatisticas.Meta", b =>
+                {
+                    b.HasOne("Clio.Infrastructure.Identity.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_metas_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("Clio.Domain.Obras.Obra", b =>

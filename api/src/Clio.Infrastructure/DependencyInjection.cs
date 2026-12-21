@@ -81,6 +81,8 @@ public static class DependencyInjection
         services.AddScoped<Biblioteca.ServicoRegistros>();
         services.AddScoped<Biblioteca.ServicoBiblioteca>();
         services.AddScoped<Biblioteca.ServicoAnotacoes>();
+        services.AddScoped<Calendario>();
+        services.AddScoped<Estatisticas.ServicoTempo>();
         services.AddScoped<Idempotencia.ServicoIdempotencia>();
         services.AddSingleton<IValidadorTokenGoogle, ValidadorTokenGoogle>();
 

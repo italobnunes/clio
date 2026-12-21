@@ -492,6 +492,12 @@ public sealed class Ciclo
     public DataAproximada? Fim =>
         FimData is { } d && FimPrecisao is { } p ? new DataAproximada(d, p) : null;
 
+    /// <summary>
+    /// Quando o ciclo conta como concluído (Pergaminho do Tempo, metas): o término; numa série
+    /// reaberta por novidade, a última vez que ficou em dia (D4). Nulo se não conta.
+    /// </summary>
+    public DateOnly? ConcluidoEm => FimData ?? EmDiaDesde;
+
     internal static Ciclo Novo(Guid registroId, int numero, ModoProgresso modo, int? totalPersonalizado) => new()
     {
         Id = Guid.CreateVersion7(),

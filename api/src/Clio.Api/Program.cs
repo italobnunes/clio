@@ -68,6 +68,7 @@ v1.MapRegistrosEndpoints();
 v1.MapBibliotecaEndpoints();
 v1.MapAnotacoesEndpoints();
 v1.MapImagensEndpoints();
+v1.MapTempoEndpoints();
 
 await app.RunAsync();
 

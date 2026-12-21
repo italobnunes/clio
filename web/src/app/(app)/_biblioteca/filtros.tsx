@@ -7,6 +7,7 @@ import { Icones } from "@/components/icones";
 import { cn } from "@/lib/utils";
 import { NOTAS_MINIMAS, hrefBiblioteca, type FiltrosBiblioteca, type Ordem } from "@/lib/biblioteca";
 import type { Genero } from "@/lib/obras";
+import { hrefPergaminho } from "@/lib/tempo";
 
 const CLASSE_SELECT =
   "h-9 rounded-md border border-border bg-surface px-2 text-sm text-text outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
@@ -153,6 +154,14 @@ export function Filtros({
             </Link>
           );
         })}
+        <Link
+          href={hrefPergaminho(filtros.acervo)}
+          aria-label="Pergaminho do Tempo"
+          title="Pergaminho do Tempo"
+          className="flex size-8 items-center justify-center rounded text-text-secondary outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-accent/60"
+        >
+          <Icones.pergaminho aria-hidden className="size-4" />
+        </Link>
       </div>
     </div>
   );

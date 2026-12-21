@@ -50,6 +50,7 @@
 *Implementado na 1.7 (tabela `anotacoes`):* `registro_id` e `ciclo_id`, `ancora_modo` + `ancora_valor` no lugar de "unidade normalizada + rótulo" (o rótulo, como "T2 E05", é montado na leitura), `criada_em` e `editada_em`. Índice único parcial garante uma anotação `final` por ciclo; tirar a obra da biblioteca apaga as anotações. `modo_spoiler` entrou em `preferencias`, com `auto_concluidas` como padrão.
 
 **meta** ★: usuario_id, ano, acervo (um dos tipos de obra), alvo (ciclos concluídos). *Única por (usuario_id, ano, acervo).*
+*Implementado na 1.11 (tabela `metas`):* chave primária (usuario_id, ano, acervo), `alvo` entre 1 e 1000 (check), `atualizada_em`.
 
 ## Listas
 

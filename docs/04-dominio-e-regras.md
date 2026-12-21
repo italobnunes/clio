@@ -144,6 +144,8 @@ Visibilidade da anotação: privada (padrão) ou pública. Publicar uma anotaç�
 - A Clepsidra mostra **um recipiente por acervo** com meta definida, e o principal é o do acervo com mais progresso relativo. Acervos sem meta não aparecem.
 - A meta pode ser editada durante o ano, e o histórico guarda a última versão de cada ano.
 
+*Implementado na 1.11:* metas valem para o ano corrente e o seguinte (para planejar na virada); anos passados ficam travados. Alvo de 1 a 1000. A Clepsidra mínima fica no Perfil: recipientes só dos acervos com meta (o principal, maior, é o de maior progresso relativo), o total do ano de todos os acervos e o editor de metas. Um ciclo conta na data de término; numa série reaberta por novidade, na última vez que ficou em dia.
+
 ## 8. Privacidade
 - Tudo é **privado por padrão**: registros, anotações, listas.
 - O perfil público é **opt-in**, com um toggle por seção: acervo, notas, listas, coroas, estatísticas.
