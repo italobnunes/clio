@@ -33,6 +33,21 @@ public abstract record ResultadoCadastroObra
     public sealed record Semelhantes(IReadOnlyList<ObraResumo> Obras) : ResultadoCadastroObra;
 }
 
+/// <summary>Resultado de uma execução do job de sincronização com o TMDB.</summary>
+public sealed class ResumoSincronizacao
+{
+    public int Atualizadas { get; set; }
+
+    /// <summary>Séries que ganharam episódios ou temporadas.</summary>
+    public int ComEpisodiosNovos { get; set; }
+
+    /// <summary>Sumiram da fonte ou vieram incompletas: ficaram como estavam.</summary>
+    public int SemDados { get; set; }
+
+    /// <summary>A fonte não respondeu: tentam de novo na próxima execução.</summary>
+    public int Falhas { get; set; }
+}
+
 public abstract record ResultadoImportacao
 {
     /// <summary>Obra criada agora a partir da fonte.</summary>
@@ -55,6 +70,7 @@ public sealed partial class ServicoObras(
     ClioDbContext db,
     TimeProvider relogio,
     IEnumerable<ICatalogoExterno> catalogos,
+    Microsoft.Extensions.Options.IOptions<OpcoesCatalogos> opcoesCatalogos,
     ILogger<ServicoObras> log)
 {
     private const int MaximoSemelhantes = 10;
@@ -163,21 +179,10 @@ public sealed partial class ServicoObras(
             return new ResultadoImportacao.Indisponivel();
         }
 
-        DetalheExterno? detalhe;
-        using (var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        var (detalhe, falhou) = await ObterDaFonteAsync(catalogo, idExterno, ct);
+        if (falhou)
         {
-            prazo.CancelAfter(TempoMaximoImportacao);
-            try
-            {
-                detalhe = await catalogo.ObterAsync(idExterno, prazo.Token);
-            }
-            catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
-                or Polly.CircuitBreaker.BrokenCircuitException or Polly.Timeout.TimeoutRejectedException
-                || (ex is OperationCanceledException && !ct.IsCancellationRequested))
-            {
-                ImportacaoFalhou(log, ex, fonte, idExterno);
-                return new ResultadoImportacao.Indisponivel();
-            }
+            return new ResultadoImportacao.Indisponivel();
         }
 
         if (detalhe is null)
@@ -222,8 +227,102 @@ public sealed partial class ServicoObras(
             .AsSplitQuery()
             .FirstOrDefaultAsync(ct);
 
+    /// <summary>Detalhe da obra na fonte, com prazo. <c>Falhou</c>: a fonte não respondeu (rede, prazo, circuito aberto).</summary>
+    private async Task<(DetalheExterno? Detalhe, bool Falhou)> ObterDaFonteAsync(ICatalogoExterno catalogo, string idExterno, CancellationToken ct)
+    {
+        using var prazo = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        prazo.CancelAfter(TempoMaximoImportacao);
+        try
+        {
+            return (await catalogo.ObterAsync(idExterno, prazo.Token), false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException
+            or Polly.CircuitBreaker.BrokenCircuitException or Polly.Timeout.TimeoutRejectedException
+            || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            ImportacaoFalhou(log, ex, catalogo.Fonte, idExterno);
+            return (null, true);
+        }
+    }
+
+    /// <summary>
+    /// Job diário (docs/10 §3.5): atualiza as obras importadas do TMDB antes de os dados passarem
+    /// do prazo que os termos permitem guardar (6 meses; o padrão renova aos 5) e, toda semana, as
+    /// séries em andamento, que ganham episódios. Um lote por execução, das mais antigas primeiro;
+    /// o que falhar fica para o dia seguinte.
+    /// </summary>
+    public async Task<ResumoSincronizacao> SincronizarDesatualizadasAsync(CancellationToken ct)
+    {
+        var resumo = new ResumoSincronizacao();
+        if (catalogos.FirstOrDefault(c => c.Fonte == FonteExterna.Tmdb) is not { } tmdb)
+        {
+            return resumo; // sem token, não há o que atualizar (nem como)
+        }
+
+        var opcoes = opcoesCatalogos.Value;
+        var agora = relogio.GetUtcNow();
+        var vencidaAntes = agora.AddDays(-opcoes.DiasMaximosSemSincronizar);
+        var serieAntes = agora.AddDays(-opcoes.DiasSincronizacaoSeriesEmAndamento);
+        var candidatas = await db.Obras.AsNoTracking()
+            .Where(o => o.IdsExternos.Any(i => i.Fonte == FonteExterna.Tmdb))
+            .Where(o => o.SincronizadaEm == null
+                || o.SincronizadaEm < vencidaAntes
+                || (o.Tipo == TipoObra.Serie && o.SituacaoPublicacao == SituacaoPublicacao.EmAndamento && o.SincronizadaEm < serieAntes))
+            .OrderBy(o => o.SincronizadaEm)
+            .Take(opcoes.LoteSincronizacao)
+            .Select(o => new { o.Id, IdExterno = o.IdsExternos.First(i => i.Fonte == FonteExterna.Tmdb).Valor })
+            .ToListAsync(ct);
+
+        foreach (var candidata in candidatas)
+        {
+            db.ChangeTracker.Clear();
+            var (detalhe, falhou) = await ObterDaFonteAsync(tmdb, candidata.IdExterno, ct);
+            if (falhou)
+            {
+                resumo.Falhas++;
+                continue;
+            }
+
+            if (detalhe is null || ValidacaoObra.Validar(detalhe.Dados, agora.Year).Count > 0)
+            {
+                // Sumiu da fonte ou veio incompleta: fica como está e entra no relatório para revisão.
+                SincronizacaoSemDados(log, candidata.Id, candidata.IdExterno, detalhe is null ? "não existe mais na fonte" : "dados incompletos na fonte");
+                resumo.SemDados++;
+                continue;
+            }
+
+            var obra = await db.Obras
+                .Include(o => o.Creditos).ThenInclude(c => c.Pessoa)
+                .Include(o => o.Generos)
+                .AsSplitQuery()
+                .FirstAsync(o => o.Id == candidata.Id, ct);
+            var dados = detalhe.Dados;
+            var slugs = dados.GenerosOuVazio.Distinct().ToArray();
+            var generos = await db.Generos.Where(g => slugs.Contains(g.Slug)).ToListAsync(ct);
+            var creditos = await ResolverPessoasAsync(dados.CreditosOuVazio.Where(c => Texto.Limpar(c.Nome) is not null).ToList(), ct);
+            if (obra.Sincronizar(dados, creditos, generos, detalhe.Capa, relogio.GetUtcNow()))
+            {
+                resumo.ComEpisodiosNovos++;
+            }
+
+            await db.SaveChangesAsync(ct);
+            resumo.Atualizadas++;
+        }
+
+        db.ChangeTracker.Clear();
+        SincronizacaoConcluida(log, resumo.Atualizadas, resumo.ComEpisodiosNovos, resumo.SemDados, resumo.Falhas);
+        return resumo;
+    }
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Importação de {Fonte} {IdExterno} falhou.")]
     private static partial void ImportacaoFalhou(ILogger logger, Exception ex, FonteExterna fonte, string idExterno);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Obra {ObraId} ({IdExterno}) não foi atualizada: {Motivo}.")]
+    private static partial void SincronizacaoSemDados(ILogger logger, Guid obraId, string idExterno, string motivo);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Sincronização do TMDB: {Atualizadas} atualizadas ({EpisodiosNovos} com episódios novos), {SemDados} sem dados, {Falhas} falhas.")]
+    private static partial void SincronizacaoConcluida(ILogger logger, int atualizadas, int episodiosNovos, int semDados, int falhas);
 
     private async Task<ResultadoCadastroObra.Duplicada?> ObraComIdExternoAsync(FonteExterna fonte, string valor, Guid usuarioId, CancellationToken ct)
     {

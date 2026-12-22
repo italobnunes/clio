@@ -35,7 +35,7 @@ pnpm install
 pnpm dev
 ```
 
-Endpoints úteis em dev: `GET /health`, `GET /v1/status`, `GET /openapi/v1.json`.
+Endpoints úteis em dev: `GET /health` (também `/health/vivo` e `/health/pronto`), `GET /v1/status`, `GET /openapi/v1.json`.
 
 ## Testes
 
@@ -52,3 +52,17 @@ dotnet ef migrations add NomeDaMigracao -p src/Clio.Infrastructure -s src/Clio.A
 ```
 
 Depois de mudar endpoints na API, regenere os tipos do front com `pnpm api:gen` (com a API rodando).
+
+## Imagens de produção e backups
+
+```bash
+docker build -f api/Dockerfile -t clio-api .     # contexto na raiz (usa o .editorconfig)
+docker build -t clio-web web
+docker build -t clio-backup infra/backup
+
+docker run --rm -e ConnectionStrings__Clio=... clio-api --migrar   # passo de release: aplica as migrações e sai
+docker run --rm --env-file backup.env clio-backup backup           # pg_dump para o bucket privado (1x por dia)
+docker run --rm --env-file backup.env clio-backup ensaiar          # restaura o último num Postgres temporário e compara
+```
+
+Variáveis, segredos (`/run/secrets`) e o que falta para o beta: [docs/10 §7 e §8](docs/10-stack-e-arquitetura.md#7-ambientes-e-hospedagem).

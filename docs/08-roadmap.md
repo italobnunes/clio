@@ -25,7 +25,7 @@ Principais mudanças em relação ao original:
 - [ ] Verificar a marca "Clio" (INPI) e o domínio
 - [ ] Versionar o logo original em `assets/logo/` e vetorizar a versão monoline
 - [ ] Protótipo navegável das telas-chave: Biblioteca, Página da obra, atualizar progresso, ritual de encerramento
-- [ ] Rascunho de termos de uso e política de privacidade
+- [x] Rascunho de termos de uso e política de privacidade (1.15: `/termos` e `/privacidade`; falta o responsável, o contato e uma revisão jurídica)
 
 ## Fase 1: Registro pessoal (MVP)
 **Objetivo:** substituir o Skoob/Letterboxd/TV Time de *uma* pessoa, sem comunidade.
@@ -71,6 +71,8 @@ A tabela acima diz **o que** entra. As entregas abaixo dizem **em que ordem** co
 | 1.13 ✅ | **Museion (catálogo da fase 1) e onboarding** | Trilhos "Continue de onde parou" e "Lançamentos". Onboarding: adicionar rapidamente 5 obras marcantes (concluir direto com data aproximada), meta anual e tema. A importação de outros apps fica para a fase 2. | 1.6, 1.10 | Uma conta nova sai do onboarding com a biblioteca já povoada. *Lançamentos só de filmes e séries (TMDB): a Open Library não tem um feed confiável. Ver [03 §2.3](03-navegacao-e-telas.md#23-museion-catálogo) e [§2.10](03-navegacao-e-telas.md#210-onboarding--l2).* |
 | 1.14 ✅ | **Instalável e offline mínimo** | Manifesto e service worker (escrito à mão em `public/sw.js`, sem Serwist: o plugin dele para Next depende do webpack e o projeto compila com Turbopack), cache do acervo para leitura, fila offline de progresso em IndexedDB com `Idempotency-Key` [D20]. | 1.5, 1.6 | Sem rede, a biblioteca abre e uma atualização de progresso é enviada ao voltar a conexão, sem duplicar. |
 | 1.15 | **Prontidão para o beta** | Hospedagem [T3, T4] e e-mail transacional [T5]. Job que atualiza as obras do TMDB antes de 6 meses (termos da D12). Chaves do Data Protection persistidas, chave JWT em cofre, `KnownNetworks` do proxy. Backups diários com restauração testada. Observabilidade. Termos e política de privacidade publicados. Login com Apple, se houver conta Apple Developer. | Todas · termos (fase 0) | Um ambiente de produção recebe as primeiras pessoas do beta, e uma restauração de backup já foi ensaiada. |
+
+**1.15 em andamento.** *Feito (2026-12-21), sem depender do host:* job de atualização do TMDB, chaves do Data Protection no Postgres, segredos em arquivo, proxy confiável por configuração, OpenTelemetry e logs em JSON, health checks separados, e-mail pelo Resend (T5) com checagem de produção, imagens Docker da API e do web, `--migrar` como passo de release, backups com ensaio de restauração feito, e o rascunho dos termos e da política de privacidade ([10 §7 e §8](10-stack-e-arquitetura.md#7-ambientes-e-hospedagem)). *Falta:* escolher o host (T3, T4) e o domínio, criar as contas e os segredos (R2, Resend, token do TMDB de produção), preencher o responsável e o contato dos termos, agendar backup e ensaio no host e fazer o primeiro deploy. O login com Apple fica de fora até haver conta Apple Developer.
 
 **Paralelismo possível:** 1.9 pode correr junto de 1.4–1.8, e 1.10 pode entrar em qualquer momento depois de 1.3, assim que a D12 for resolvida. O resto segue a ordem, porque cada entrega usa a anterior.
 

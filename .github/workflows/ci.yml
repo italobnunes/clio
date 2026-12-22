@@ -56,3 +56,26 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
+
+  imagens:
+    name: Imagens Docker
+    runs-on: ubuntu-latest
+    # Só confere que as imagens de produção compilam; publicar fica com o deploy (host em aberto, T3).
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f api/Dockerfile -t clio-api .
+      - run: docker build -t clio-web web
+      - run: docker build -t clio-backup infra/backup
+      - name: Imagem da API migra um banco vazio e fica pronta
+        run: |
+          docker network create clio
+          docker run -d --name pg --network clio -e POSTGRES_USER=clio -e POSTGRES_PASSWORD=clio -e POSTGRES_DB=clio \
+            --health-cmd "pg_isready -U clio" --health-interval 2s postgres:17-alpine
+          until [ "$(docker inspect -f '{{.State.Health.Status}}' pg)" = healthy ]; do sleep 1; done
+          banco="Host=pg;Database=clio;Username=clio;Password=clio"
+          docker run --rm --network clio -e ConnectionStrings__Clio="$banco" clio-api --migrar
+          # Development: sem as checagens de produção (e-mail, armazenamento), que não cabem aqui.
+          docker run -d --name api --network clio -p 8080:8080 -e ASPNETCORE_ENVIRONMENT=Development \
+            -e ConnectionStrings__Clio="$banco" clio-api
+          for i in $(seq 30); do curl -fs http://localhost:8080/health/pronto && exit 0; sleep 1; done
+          docker logs api; exit 1

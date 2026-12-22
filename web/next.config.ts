@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Imagem Docker (web/Dockerfile): servidor mínimo em .next/standalone. Só no build da imagem,
+  // porque no Windows o standalone pode exigir symlinks com privilégio elevado.
+  output: process.env.CLIO_STANDALONE === "1" ? "standalone" : undefined,
   // O service worker (public/sw.js) nunca vem do cache HTTP: uma versão nova vale na próxima visita.
   async headers() {
     return [

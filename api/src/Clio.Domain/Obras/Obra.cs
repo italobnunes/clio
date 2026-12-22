@@ -153,6 +153,74 @@ public sealed class Obra
         return obra;
     }
 
+    /// <summary>
+    /// Atualiza uma obra importada com os dados atuais da fonte (docs/10 §3.5: o TMDB só permite
+    /// guardar os dados por 6 meses). O que a fonte deixar de informar fica como estava. Temporadas
+    /// nunca somem e o total de episódios só cresce, para não desfazer o progresso de ninguém.
+    /// Devolve se apareceram episódios ou temporadas novas.
+    /// </summary>
+    public bool Sincronizar(
+        NovaObra dados,
+        IReadOnlyList<(Pessoa Pessoa, PapelCredito Papel)> creditos,
+        IReadOnlyList<Genero> generos,
+        string? capaOrigem,
+        DateTimeOffset agora)
+    {
+        var titulo = Texto.Limpar(dados.Titulo) ?? throw new ArgumentException("Título é obrigatório.", nameof(dados));
+        var tituloOriginal = Texto.Limpar(dados.TituloOriginal);
+        if (tituloOriginal is not null && Texto.Normalizar(tituloOriginal) == Texto.Normalizar(titulo))
+        {
+            tituloOriginal = null;
+        }
+
+        Titulo = titulo;
+        TituloNormalizado = Texto.Normalizar(titulo);
+        TituloOriginal = tituloOriginal;
+        TituloOriginalNormalizado = tituloOriginal is null ? null : Texto.Normalizar(tituloOriginal);
+        Ano = dados.Ano ?? Ano;
+        Sinopse = Texto.Limpar(dados.Sinopse) ?? Sinopse;
+        TotalPaginas = dados.TotalPaginas ?? TotalPaginas;
+        DuracaoMin = dados.DuracaoMin ?? DuracaoMin;
+        SituacaoPublicacao = dados.SituacaoPublicacao ?? SituacaoPublicacao;
+        CapaOrigem = capaOrigem ?? CapaOrigem;
+
+        var episodiosAntes = TotalEpisodios;
+        foreach (var nova in dados.TemporadasOuVazio)
+        {
+            if (_temporadas.Find(t => t.Numero == nova.Numero) is { } existente)
+            {
+                existente.Atualizar(nova.TotalEpisodios, Texto.Limpar(nova.Titulo), nova.DuracaoMediaEpisodioMin);
+            }
+            else
+            {
+                _temporadas.Add(new Temporada(nova.Numero, nova.TotalEpisodios, Texto.Limpar(nova.Titulo), nova.DuracaoMediaEpisodioMin));
+            }
+        }
+
+        // Créditos e gêneros seguem a fonte. Os que continuam são mantidos (só muda a ordem),
+        // para o EF não apagar e recriar a mesma linha.
+        var desejados = creditos.DistinctBy(c => (c.Pessoa.Id, c.Papel)).ToList();
+        _creditos.RemoveAll(c => !desejados.Exists(d => d.Pessoa.Id == c.PessoaId && d.Papel == c.Papel));
+        for (var ordem = 0; ordem < desejados.Count; ordem++)
+        {
+            var (pessoa, papel) = desejados[ordem];
+            if (_creditos.Find(c => c.PessoaId == pessoa.Id && c.Papel == papel) is { } existente)
+            {
+                existente.Reordenar(ordem);
+            }
+            else
+            {
+                _creditos.Add(new Credito(pessoa, papel, ordem));
+            }
+        }
+
+        _generos.RemoveAll(g => !generos.Any(n => n.Id == g.Id));
+        _generos.AddRange(generos.DistinctBy(g => g.Id).Where(n => !_generos.Exists(g => g.Id == n.Id)));
+
+        SincronizadaEm = agora;
+        return TotalEpisodios > episodiosAntes;
+    }
+
     /// <summary>Quem pode ver: obras validadas para todos; pendentes e rejeitadas só para quem criou.</summary>
     public bool VisivelPara(Guid usuarioId) =>
         StatusValidacao == StatusValidacao.Validada || CriadaPor == usuarioId;

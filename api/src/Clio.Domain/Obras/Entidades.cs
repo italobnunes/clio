@@ -56,6 +56,14 @@ public sealed class Temporada
     public string? Titulo { get; private set; }
     public int TotalEpisodios { get; private set; }
     public int? DuracaoMediaEpisodioMin { get; private set; }
+
+    /// <summary>Dados novos da fonte. O total de episódios só cresce: diminuir desfaria o progresso de quem já viu.</summary>
+    internal void Atualizar(int totalEpisodios, string? titulo, int? duracaoMediaEpisodioMin)
+    {
+        TotalEpisodios = Math.Max(TotalEpisodios, totalEpisodios);
+        Titulo = titulo ?? Titulo;
+        DuracaoMediaEpisodioMin = duracaoMediaEpisodioMin ?? DuracaoMediaEpisodioMin;
+    }
 }
 
 /// <summary>Participação de uma pessoa numa obra, com papel e ordem de exibição.</summary>
@@ -75,6 +83,8 @@ public sealed class Credito
     public Pessoa Pessoa { get; private set; } = null!;
     public PapelCredito Papel { get; private set; }
     public int Ordem { get; private set; }
+
+    internal void Reordenar(int ordem) => Ordem = ordem;
 }
 
 /// <summary>Identificador numa fonte externa (ISBN-13, ID do TMDB…). Único por fonte.</summary>

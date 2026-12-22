@@ -5,6 +5,7 @@ using Clio.Infrastructure.Email;
 using Clio.Infrastructure.Identity;
 using Clio.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -18,8 +19,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        var connectionString = configuration.GetConnectionString("Clio")
-            ?? throw new InvalidOperationException("Connection string 'Clio' não configurada.");
+        var connectionString = ComPadroesDeConexao(configuration.GetConnectionString("Clio")
+            ?? throw new InvalidOperationException("Connection string 'Clio' não configurada."));
 
         services.AddSingleton(TimeProvider.System);
 
@@ -66,9 +67,11 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddSingleton<IValidateOptions<OpcoesAutenticacao>, ValidacaoChaveJwt>();
 
-        // Necessário para os tokens do Identity (confirmação de e-mail, link mágico, redefinição de senha).
-        // Em produção, as chaves precisam ser persistidas (ver docs/10 §8).
-        services.AddDataProtection();
+        // Tokens do Identity (confirmação de e-mail, link mágico, redefinição de senha). As chaves
+        // ficam no Postgres: um deploy ou uma segunda instância não invalida os links já enviados.
+        services.AddDataProtection()
+            .SetApplicationName("clio")
+            .PersistKeysToDbContext<Persistence.ClioDbContext>();
 
         services
             .AddIdentityCore<Usuario>(options =>
@@ -193,12 +196,28 @@ public static class DependencyInjection
         services.AddScoped<Imagens.ServicoImagens>();
     }
 
+    /// <summary>
+    /// Sem Kerberos, a menos que a conexão peça: por padrão o Npgsql tenta a criptografia GSS e, na
+    /// imagem Linux (sem libgssapi), registra um erro a cada conexão nova. O TLS segue pelo SslMode.
+    /// </summary>
+    private static string ComPadroesDeConexao(string connectionString)
+    {
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+        if (!connectionString.Contains("GSS", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.GssEncryptionMode = Npgsql.GssEncryptionMode.Disable;
+        }
+
+        return builder.ConnectionString;
+    }
+
     private static void AddEmail(this IServiceCollection services)
     {
         services.AddOptions<OpcoesEmail>()
             .BindConfiguration(OpcoesEmail.Secao)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<OpcoesEmail>, ValidacaoEmailProducao>();
         services.AddSingleton<IEnviadorEmail, SmtpEnviadorEmail>();
     }
 }

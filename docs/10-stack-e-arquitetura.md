@@ -131,7 +131,7 @@ api/
   - `POST /v1/obras/importar` (fonte, idExterno) grava a obra: 201 se criou, 200 se já existia (sem consultar a fonte de novo), 404 se a fonte não acha, 422 `dados_incompletos` (ex.: série sem temporadas; o caminho é cadastrar à mão) e 503 `catalogo_indisponivel`. A obra importada já nasce **validada**, com o ID externo, a capa de origem e `sincronizada_em`. Gêneros que o Clio não tem são ignorados.
   - Na web, a busca global lista os resultados externos dentro de cada acervo, com capa e a fonte. Escolher um importa e abre a página da obra. A página mostra a fonte dos dados com link, e Configurações tem a seção "Sobre e créditos" com o aviso do TMDB e o link da Open Library.
   - O logo oficial do TMDB (versão curta, sem alterações) fica em `web/public/creditos/tmdb.svg`, na seção de créditos.
-  - **Falta:** o job que atualiza obras do TMDB antes de 6 meses (entra com o job semanal acima, nos jobs da 1.15).
+  - *Implementado na 1.15:* o job diário `sincronizar-obras-tmdb` (Hangfire, 3h) atualiza as obras importadas do TMDB com mais de 150 dias (`Catalogos:DiasMaximosSemSincronizar`, um mês de folga antes dos 6 meses dos termos) e, toda semana, as séries em andamento (`Catalogos:DiasSincronizacaoSeriesEmAndamento`), até 300 por execução, das mais antigas primeiro. O que a fonte deixou de informar fica como estava; créditos e gêneros seguem a fonte; temporadas nunca somem e o total de episódios só cresce, para não desfazer o progresso de ninguém. Obra que sumiu do TMDB ou veio incompleta fica como está e aparece no log para revisão; se a fonte não responde, tenta no dia seguinte. O aviso "nova temporada" fica para a fase 2.
 - **Uso comercial:** se o Clio passar a cobrar, o TMDB exige contrato, e a Open Library deixa de servir como fonte principal. Rever antes de qualquer plano pago.
 
 ### 3.6 Imagens (R2)
@@ -223,13 +223,30 @@ clio/
 - **Backups:** diários, com retenção de 30 dias e **teste de restauração** antes do lançamento.
 - Preços e termos mudam: revisar na hora de contratar.
 
+**Implementado na 1.15 (independente do host, que segue em aberto em T3 e T4):**
+- **Imagens Docker:** `api/Dockerfile` (contexto na raiz do repositório, por causa do `.editorconfig`; publica só para a arquitetura da imagem, então o SkiaSharp não leva os binários de Windows e macOS; cerca de 400 MB) e `web/Dockerfile` (Next em modo standalone, ligado só no build da imagem por `CLIO_STANDALONE=1`; cerca de 300 MB). As duas rodam sem root. O CI compila as três imagens e sobe a da API contra um Postgres vazio: `--migrar` e depois `/health/pronto`.
+- **Release:** `Clio.Api --migrar` aplica as migrações e sai. É o passo de release antes de a nova versão receber tráfego; a API nunca migra o banco sozinha ao subir.
+- **Saúde:** `/health/vivo` (só o processo, para o orquestrador reiniciar) e `/health/pronto` (com o banco, para receber tráfego). `/health` continua igual a `/health/pronto`.
+- **Backups** (`infra/backup`, imagem `postgres:17-alpine` com `aws-cli`):
+  - `backup`: `pg_dump` no formato custom, com SHA-256 ao lado, enviado a um bucket **privado** (nunca o das imagens, que é público) e limpeza dos que passaram de `BACKUP_DIAS_RETENCAO` (30). Agendar 1x por dia; sai com erro se falhar.
+  - `restaurar [arquivo|ultimo]`: confere o SHA-256 e restaura num banco **vazio** (`CLIO_BANCO_DESTINO`); recusa um banco com tabelas.
+  - `ensaiar`: restaura o último backup num Postgres temporário dentro do próprio container e compara com a origem, tabela a tabela. Repetir todo mês.
+  - **Ensaio feito em 2026-12-21** contra o banco de dev, com o SeaweedFS no lugar do R2: backup de 124 KB, restaurado em 1 s, 39 tabelas e 502 linhas iguais à origem. `restaurar` também foi testado num banco vazio (chegou à última migração) e recusou um banco com tabelas.
+- **Falta para o beta:** escolher o host (T3, T4) e o domínio; criar o bucket de backups e o token do R2; verificar o domínio no Resend; agendar o backup diário e o ensaio mensal no host; primeiro deploy.
+
 ## 8. Segurança e LGPD
 - HTTPS em tudo; segredos em variáveis de ambiente ou num cofre do provedor, nunca no repositório.
+  - *Implementado na 1.15:* além das variáveis de ambiente, a API lê um arquivo por segredo de `/run/secrets` (o padrão dos secrets do Docker; outra pasta em `Segredos:Pasta`): `/run/secrets/Autenticacao__Jwt__Chave` vira `Autenticacao:Jwt:Chave`. Fora do dev e dos testes, a API não sobe com a chave JWT pública de desenvolvimento nem com o e-mail apontando para o Mailpit (sem TLS, sem usuário e senha ou com remetente `.local`), e lista na partida tudo o que falta configurar.
+  - *Chaves do Data Protection (1.15):* ficam no Postgres (tabela `chaves_protecao_dados`), com o nome de aplicação `clio`. Um deploy ou uma segunda instância não invalida os links de e-mail já enviados.
+  - *Proxy (1.15):* `X-Forwarded-For` e `X-Forwarded-Proto` só valem vindos de loopback ou das redes em `Proxy:RedesConfiaveis` (CIDR, por exemplo a rede interna do Docker onde roda o web). `Proxy:LimiteSaltos` (1) diz quantos proxies confiáveis contar a partir da direita.
+  - *Conexão (1.15):* sem criptografia GSS (Kerberos) por padrão, porque a imagem Linux não tem a biblioteca e o Npgsql registraria um erro a cada conexão; o TLS segue pelo `SslMode` da connection string.
 - Hash de senha do Identity, bloqueio por tentativas, verificação de e-mail.
 - Rate limiting, CORS restrito, cabeçalhos de segurança no front, sanitização de markdown.
 - Endpoints de **exportação** e **exclusão** de dados desde a fase 1.
 - Região dos dados: se o banco ficar fora do Brasil, declarar a transferência internacional na política de privacidade.
 - Logs e erros sem dados pessoais.
+- *Observabilidade (1.15):* OpenTelemetry com traces de HTTP (menos `/health`), das chamadas externas e do Npgsql, e métricas de ASP.NET Core, HttpClient, runtime e Npgsql. Nada sai do processo até `OTEL_EXPORTER_OTLP_ENDPOINT` ser configurado (qualquer backend OTLP: Grafana Cloud, Honeycomb, um coletor próprio). Em produção, os logs vão para o console em JSON (`appsettings.Production.json`), que todo host coleta. A query string das URLs sai redigida nos traces.
+- *Termos e privacidade (1.15):* páginas `/termos` e `/privacidade`, públicas, com a versão datada em `web/src/lib/legal.ts`. **Rascunho:** falta preencher quem responde pelo Clio e o e-mail de contato (até lá, as páginas mostram um aviso) e revisar o texto, de preferência com alguém da área jurídica. A política cita os fornecedores (hospedagem, R2, Resend, Google), os cookies (só os de sessão e o do tema), o que fica no aparelho (1.14), a retenção dos backups (30 dias) e os direitos da LGPD apontando para as telas que já os atendem.
 
 ## 9. Decisões técnicas em aberto
 
@@ -239,6 +256,6 @@ clio/
 | T2 | Jobs | Hangfire · Quartz.NET | Hangfire (painel embutido, armazenamento em Postgres) |
 | T3 | Hospedagem de produção | VPS · Azure · Neon + container | Decidir com os dados do beta |
 | T4 | Web junto da API ou na Vercel | | Vercel no beta; reavaliar o custo comercial |
-| T5 | Provedor de e-mail | Resend · Amazon SES · Brevo | O mais barato que entregue bem para provedores BR (Gmail, Outlook) |
+| T5 | Provedor de e-mail | Resend · Amazon SES · Brevo | ✅ **Decidido (1.15):** Resend, por SMTP (`smtp.resend.com:587`, STARTTLS, usuário `resend`, chave da API como `Email:SmtpSenha` em segredo). Gratuito até 3.000 e-mails/mês. Falta verificar o domínio (SPF e DKIM) quando ele existir |
 | T6 | Motor de busca dedicado | Postgres · Meilisearch | Postgres até que se prove insuficiente |
 | T7 | Biblioteca de imagem | SkiaSharp · NetVips · ImageSharp | ✅ **Decidido:** SkiaSharp (MIT), na 1.9 ([§3.6](#36-imagens-r2)) |

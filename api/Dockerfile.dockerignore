@@ -1,0 +1,9 @@
+# Contexto do build da API: a raiz do repositório (precisa do .editorconfig).
+*
+!.editorconfig
+
+!api/Directory.Build.props
+!api/Directory.Packages.props
+!api/src
+**/bin
+**/obj

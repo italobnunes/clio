@@ -17,6 +17,18 @@ public sealed class OpcoesCatalogos
 
     /// <summary>Quanto tempo os lançamentos ficam em cache (a lista muda pouco ao longo do dia).</summary>
     public int MinutosCacheLancamentos { get; set; } = 360;
+
+    /// <summary>
+    /// Idade máxima dos dados de uma obra importada do TMDB antes do job atualizar. Os termos
+    /// permitem guardar por 6 meses; 150 dias deixa um mês de folga para falhas da fonte.
+    /// </summary>
+    public int DiasMaximosSemSincronizar { get; set; } = 150;
+
+    /// <summary>Séries em andamento são atualizadas com mais frequência, porque ganham episódios.</summary>
+    public int DiasSincronizacaoSeriesEmAndamento { get; set; } = 7;
+
+    /// <summary>Obras atualizadas por execução do job (sequenciais, bem abaixo do limite do TMDB).</summary>
+    public int LoteSincronizacao { get; set; } = 300;
 }
 
 public sealed class OpcoesTmdb

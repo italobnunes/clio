@@ -82,6 +82,7 @@ public sealed class ChaveJwtTests
             builder.UseSetting("Autenticacao:Jwt:Chave", chave);
             builder.UseSetting("Autenticacao:UrlWeb", "https://clio.example");
             builder.UseSetting("Email:SmtpHost", "smtp.example");
+            builder.UseSetting("Email:SmtpSenha", "re_segredo");
             builder.UseSetting("Armazenamento:Endpoint", "https://conta.r2.example");
             builder.UseSetting("Armazenamento:Bucket", "clio");
             builder.UseSetting("Armazenamento:ChaveAcesso", "chave");
