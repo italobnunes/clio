@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LimparAoAbrir } from "@/components/limpar-ao-abrir";
 import { TituloConta } from "../moldura";
 
 export const metadata: Metadata = { title: "Conta excluída", robots: { index: false } };
@@ -7,6 +8,7 @@ export const metadata: Metadata = { title: "Conta excluída", robots: { index: f
 export default function PaginaContaExcluida() {
   return (
     <>
+      <LimparAoAbrir fila />
       <TituloConta titulo="Conta excluída" subtitulo="Obrigado por ter passado por aqui." />
       <div className="flex flex-col gap-4 text-sm text-text-secondary">
         <p>

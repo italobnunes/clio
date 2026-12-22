@@ -17,6 +17,7 @@ Ao decidir, registre aqui (data e escolha) e atualize o documento afetado.
 | D10 | Idade mínima | **16+**, declarada no cadastro | 2026-12-20 | 01, 03, 07, 08 |
 | D21 | Plataforma e stack | **Web instalável primeiro, app nativo (Expo) no futuro.** Backend: **Web API ASP.NET Core** + PostgreSQL + ASP.NET Identity + Cloudflare R2. Front: **Next.js**. **Supabase descartado**: com a API como única porta de acesso, sobrariam só Postgres, Auth e Storage, com substitutos abertos e sem lock-in de custo. | 2026-12-20 | 10 |
 | D15 | Meta anual | **Por acervo**, em obras (ciclos) concluídas, cada uma opcional. Um recipiente da Clepsidra por acervo com meta. | 2026-12-20 | 03, 04, 06, 07, 08 |
+| D20 | Offline na fase 1 | **Mínimo na fase 1:** o app é instalável, as páginas já abertas (biblioteca, obras, Museion) ficam no aparelho para leitura e só a atualização de progresso entra numa fila offline (IndexedDB, com `Idempotency-Key`). Uma atualização que chega depois de o registro mudar em outro lugar é recusada (409 `registro_desatualizado`). Offline completo fica para a fase 4. | 2026-12-21 | 08, 10 |
 
 ## 🔴 Ainda bloqueando a fase 1 (não são escolhas de produto)
 
@@ -39,7 +40,6 @@ Ao decidir, registre aqui (data e escolha) e atualize o documento afetado.
 | D17 | Seguir usuários | não · sim | Não no lançamento | 🟡 |
 | D18 | XP e níveis | manter · só Coroas | Só Coroas no lançamento; XP avaliado depois | 🟡 |
 | D19 | Visitantes não logados | veem o conteúdo público · tudo exige login | Páginas de obra, lista pública e perfil público abertas (ajuda o SEO e o compartilhamento) | 🟡 |
-| D20 | Offline na fase 1 | sim · fase 4 | Mínimo na fase 1 (fila de progresso) | 🟡 |
 | T1–T7 | Decisões técnicas menores (tokens, jobs, hospedagem de produção, e-mail, busca, imagem) | | Ver [10 §9](10-stack-e-arquitetura.md#9-decisões-técnicas-em-aberto) | 🟡 |
 | D22 | Idiomas | só pt-BR · pt-BR com estrutura pronta para outros | pt-BR, com os textos centralizados desde o início | ⚪ |
 | D23 ★ | Quando incluir o acervo Frisos (HQ/mangá) | gatilho por demanda · data fixa | Avaliar após a fase 3, com dados de pedidos dos usuários e a fonte de metadados validada | ⚪ |

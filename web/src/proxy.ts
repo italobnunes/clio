@@ -20,6 +20,7 @@ const ROTAS_PUBLICAS = [
   "/conta-excluida",
   "/termos",
   "/privacidade",
+  "/offline",
 ];
 
 /** Telas que não fazem sentido com sessão aberta (exatas: /entrar/link continua acessível). */
@@ -104,5 +105,5 @@ async function renovar(request: NextRequest, tokenRenovacao: string): Promise<Re
 
 export const config = {
   // Só páginas: ignora arquivos estáticos, otimização de imagem e ícones.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest|sw\\.js|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)"],
 };

@@ -6,7 +6,8 @@ import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ROTULO_STATUS, temporadasDe, type ItemBiblioteca, type Registro } from "@/lib/biblioteca";
-import { atualizarProgresso, mudarStatus, type ResultadoBiblioteca } from "../obras/[id]/acoes";
+import { mudarStatus, type ResultadoBiblioteca } from "../obras/[id]/acoes";
+import { atualizarProgressoOuGuardar, chamar } from "./sincronizar";
 import { PainelProgresso } from "../obras/[id]/progresso";
 import { RitualEncerramento } from "../obras/[id]/ritual";
 
@@ -21,6 +22,8 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
   const [estado, setEstado] = useState<Pick<Registro, "status" | "progresso" | "atualizadoEm">>(item);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState("");
+  // Sem rede, a atualização de progresso fica na fila offline: um aviso, não um erro.
+  const [guardada, setGuardada] = useState(false);
   const [pendente, iniciar] = useTransition();
   // Ao concluir, o diálogo vira o ritual de encerramento (docs/04 §1.4) em vez de fechar.
   const [ritual, setRitual] = useState<Registro | null>(null);
@@ -36,7 +39,7 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
     chaves.current.set(intencao, chave);
     setErro(null);
     iniciar(async () => {
-      const resultado = await acao(chave);
+      const resultado = await chamar(() => acao(chave));
       const semResposta = !resultado.ok && resultado.registro === undefined && !resultado.campos;
       if (!semResposta) chaves.current.delete(intencao);
       const registro = resultado.ok ? resultado.registro : resultado.registro;
@@ -51,6 +54,7 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
         }
       } else {
         setErro(resultado.mensagem);
+        setGuardada(resultado.guardada === true);
       }
       // Concluída, a obra sai desta lista e o diálogo junto: a lista só recarrega quando o ritual fechar.
       if (registro?.status !== "concluido") router.refresh();
@@ -116,7 +120,12 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
             {[ROTULO_STATUS[estado.status], obra.creditoPrincipal].filter(Boolean).join(" · ")}
           </DialogDescription>
           {erro && (
-            <p role="alert" className="rounded-md border border-danger/50 px-3 py-2 text-sm text-danger">
+            <p
+              role={guardada ? "status" : "alert"}
+              className={guardada
+                ? "rounded-md border border-border px-3 py-2 text-sm text-text-secondary"
+                : "rounded-md border border-danger/50 px-3 py-2 text-sm text-danger"}
+            >
               {erro}
             </p>
           )}
@@ -129,7 +138,12 @@ export function ProgressoRapido({ item, rotulo = "Atualizar" }: { item: ItemBibl
               pendente,
               onAtualizar: (valor, modo, total, frase) =>
                 executar(`${estado.atualizadoEm}:${valor}:${modo}:${total}`,
-                  (chave) => atualizarProgresso(obra.id, item.registroId, valor, modo, total, chave), frase),
+                  (chave) =>
+                    atualizarProgressoOuGuardar(
+                      { obraId: obra.id, registroId: item.registroId, titulo: obra.titulo, valor, modo, totalPaginas: total },
+                      chave,
+                    ),
+                  frase),
               onConcluirHoje: () =>
                 executar(`${estado.atualizadoEm}:concluir`,
                   (chave) => mudarStatus(obra.id, item.registroId, "concluido", null, null, chave),

@@ -10,6 +10,12 @@ public abstract record FalhaRegistro
 
     /// <summary>Um dado enviado não vale (campo no formato do contrato da API).</summary>
     public sealed record DadoInvalido(string Campo, string Mensagem) : FalhaRegistro;
+
+    /// <summary>
+    /// Uma atualização feita offline chegou depois de o registro mudar em outro lugar: aplicá-la
+    /// desfaria a mudança mais nova (docs/04 §2, fila offline da 1.14).
+    /// </summary>
+    public sealed record Desatualizado(DateTimeOffset AtualizadoEm) : FalhaRegistro;
 }
 
 /// <summary>

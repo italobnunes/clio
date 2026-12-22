@@ -41,6 +41,8 @@ internal sealed partial class AgendaJobsRecorrentes(IRecurringJobManager agenda,
         try
         {
             agenda.AddOrUpdate<Contas.ServicoExportacao>("limpar-exportacoes", s => s.LimparAsync(CancellationToken.None), Cron.Daily(4));
+            agenda.AddOrUpdate<Idempotencia.ServicoIdempotencia>(
+                "limpar-chaves-idempotencia", s => s.LimparAsync(CancellationToken.None), Cron.Daily(4, 30));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

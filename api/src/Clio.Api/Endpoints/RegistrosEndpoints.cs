@@ -113,7 +113,7 @@ internal static class RegistrosEndpoints
                 return TypedResults.Unauthorized();
             }
 
-            return Responder(await servico.AtualizarProgressoAsync(id, requisicao.Valor, requisicao.Modo, requisicao.TotalPaginas, usuarioId, ct));
+            return Responder(await servico.AtualizarProgressoAsync(id, requisicao.Valor, requisicao.Modo, requisicao.TotalPaginas, requisicao.RegistradoEm, usuarioId, ct));
         })
         .ComIdempotencia()
         .WithName("AtualizarProgresso")
@@ -210,6 +210,7 @@ internal static class RegistrosEndpoints
             ResultadoRegistro.NaoEncontrado => TypedResults.NotFound(),
             ResultadoRegistro.Recusado { Falha: FalhaRegistro.DadoInvalido d } => Invalido(d),
             ResultadoRegistro.Recusado { Falha: FalhaRegistro.TransicaoInvalida t } => Transicao(t),
+            ResultadoRegistro.Recusado { Falha: FalhaRegistro.Desatualizado d } => Desatualizado(d),
             _ => throw new InvalidOperationException("Resultado de registro desconhecido."),
         };
 
@@ -225,6 +226,11 @@ internal static class RegistrosEndpoints
             ["de"] = t.De is { } de ? CodigoEnum.Escrever(de) : null,
             ["para"] = CodigoEnum.Escrever(t.Para),
         });
+
+    private static ProblemHttpResult Desatualizado(FalhaRegistro.Desatualizado d) => TypedResults.Problem(
+        title: "O registro mudou depois desta atualização, que não foi aplicada para não desfazer a mudança mais nova.",
+        statusCode: StatusCodes.Status409Conflict,
+        extensions: new Dictionary<string, object?> { ["codigo"] = "registro_desatualizado", ["atualizadoEm"] = d.AtualizadoEm });
 
     private static (DataAproximada? Valor, ValidationProblem? Erro) Data(DataRequisicao? data)
     {
@@ -277,7 +283,8 @@ internal sealed record CicloResposta(
 
 internal sealed record EventoStatusResposta(StatusRegistro? De, StatusRegistro Para, DateTimeOffset Em, int Ciclo);
 
-internal sealed record ProgressoRequisicao(int Valor, ModoProgresso? Modo, int? TotalPaginas);
+/// <summary><c>registradoEm</c>: só na fila offline, quando a pessoa fez a atualização (recusada se o registro mudou depois).</summary>
+internal sealed record ProgressoRequisicao(int Valor, ModoProgresso? Modo, int? TotalPaginas, DateTimeOffset? RegistradoEm = null);
 
 /// <summary>Episódio como temporada e número ("T2 E07").</summary>
 internal sealed record EpisodioResposta(int Temporada, int Episodio);

@@ -73,7 +73,7 @@ api/
 - **Enums** viajam como texto em snake_case (`em_andamento`, `livro`), os mesmos códigos dos docs.
 - **Paginação por cursor** em listas longas (fórum, catálogo, biblioteca, Pergaminho do Tempo).
 - **Idempotência:** endpoints de escrita que podem vir da fila offline (progresso, mudança de status, anotação) aceitam o cabeçalho `Idempotency-Key`. A mesma chave nunca gera uma escrita duplicada.
-  - **Como está implementado (1.4):** filtro de endpoint (`.ComIdempotencia()`) nas escritas de registro e no cadastro de obra. A chave vale por pessoa e por 24 horas (tabela `chaves_idempotencia`). A primeira requisição reserva a chave; a resposta (status, corpo, `Location`) é guardada e devolvida igual nas repetições, com o cabeçalho `Idempotent-Replayed: true`. Repetir a chave em outra requisição (método, caminho ou corpo diferentes) dá 422 `idempotency_key_reutilizada`; enquanto a primeira não termina, 409 `requisicao_em_andamento`. Erros 5xx liberam a chave para nova tentativa. No web, cada intenção do usuário gera uma chave, mantida nas novas tentativas até a API responder de forma definitiva.
+  - **Como está implementado (1.4):** filtro de endpoint (`.ComIdempotencia()`) nas escritas de registro e no cadastro de obra. A chave vale por pessoa e por 7 dias (tabela `chaves_idempotencia`; eram 24 horas até a 1.14, quando a fila offline passou a poder reenviar dias depois). Um job diário do Hangfire (`limpar-chaves-idempotencia`) apaga as vencidas. A primeira requisição reserva a chave; a resposta (status, corpo, `Location`) é guardada e devolvida igual nas repetições, com o cabeçalho `Idempotent-Replayed: true`. Repetir a chave em outra requisição (método, caminho ou corpo diferentes) dá 422 `idempotency_key_reutilizada`; enquanto a primeira não termina, 409 `requisicao_em_andamento`. Erros 5xx liberam a chave para nova tentativa. No web, cada intenção do usuário gera uma chave, mantida nas novas tentativas até a API responder de forma definitiva.
 - **Rate limiting** com o middleware nativo, por usuário e por IP. Limites mais baixos para contas novas no fórum ([05](05-comunidade-e-moderacao.md)).
 - **Output caching** para respostas públicas (página de obra, lista pública, perfil público).
 - CORS restrito às origens do front.
@@ -183,7 +183,7 @@ Logs estruturados sem dados pessoais (sem e-mail e sem texto de anotação), **O
 | Reordenar listas | dnd-kit |
 | Markdown | Renderização restrita (negrito, itálico, citação) e sanitizada |
 | Textos e datas | Textos centralizados (ex.: next-intl), só pt-BR no lançamento (D22); `Intl` para datas e números |
-| App instalável / offline | Service worker (ex.: Serwist): cache do acervo e **fila offline** em IndexedDB, cada item com `Idempotency-Key` |
+| App instalável / offline | Service worker escrito à mão (`public/sw.js`, sem dependência): cache do acervo e **fila offline** em IndexedDB, cada item com `Idempotency-Key` |
 | Páginas públicas | SSR com cache e revalidação; metadados e imagem de prévia para compartilhamento |
 | Retrospectiva "Seu ano em Clio" | Imagem gerada no servidor (geração de imagem do Next) |
 | Testes | Vitest (componentes e utilitários) + Playwright (fluxos: registrar, progresso, ritual de encerramento, spoiler) |

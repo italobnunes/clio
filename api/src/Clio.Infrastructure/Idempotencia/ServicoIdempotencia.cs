@@ -64,7 +64,11 @@ public abstract record ReservaIdempotencia
 public sealed class ServicoIdempotencia(ClioDbContext db, TimeProvider relogio)
 {
     public const int ChaveMaxima = 100;
-    public static readonly TimeSpan Validade = TimeSpan.FromHours(24);
+    /// <summary>
+    /// Quanto tempo uma chave vale. Uma semana: a fila offline (1.14) pode reenviar dias depois, e
+    /// a mesma chave não pode virar uma segunda escrita.
+    /// </summary>
+    public static readonly TimeSpan Validade = TimeSpan.FromDays(7);
 
     public async Task<ReservaIdempotencia> ReservarAsync(Guid usuarioId, string chave, string impressao, CancellationToken ct)
     {
@@ -111,6 +115,13 @@ public sealed class ServicoIdempotencia(ClioDbContext db, TimeProvider relogio)
                 .SetProperty(c => c.ContentType, contentType)
                 .SetProperty(c => c.Corpo, corpo)
                 .SetProperty(c => c.Location, location), ct);
+
+    /// <summary>Job diário: apaga as chaves vencidas.</summary>
+    public Task<int> LimparAsync(CancellationToken ct)
+    {
+        var vencidaAntes = relogio.GetUtcNow() - Validade;
+        return db.Set<ChaveIdempotencia>().Where(c => c.CriadaEm < vencidaAntes).ExecuteDeleteAsync(ct);
+    }
 
     /// <summary>A requisição falhou sem resposta definitiva: libera a chave para outra tentativa.</summary>
     public Task LiberarAsync(Guid usuarioId, string chave, CancellationToken ct) =>

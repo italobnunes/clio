@@ -12,7 +12,7 @@ import type { TipoObra } from "@/lib/obras";
  */
 export type ResultadoBiblioteca =
   | { ok: true; registro: Registro | null }
-  | { ok: false; mensagem: string; campos?: Record<string, string[]>; registro?: Registro | null };
+  | { ok: false; mensagem: string; campos?: Record<string, string[]>; registro?: Registro | null; guardada?: true };
 
 type Resposta = { data?: Registro; error?: unknown; response: Response } | null;
 
@@ -77,12 +77,14 @@ export async function atualizarProgresso(
   modo: ModoProgresso | null,
   totalPaginas: number | null,
   chave: string,
+  /** Só da fila offline: quando a pessoa fez a atualização (ISO). A API recusa se o registro mudou depois. */
+  registradoEm?: string,
 ): Promise<ResultadoBiblioteca> {
   const api = await apiDaRequisicao();
   const resposta = await api
     .POST("/v1/registros/{id}/progresso", {
       params: { path: { id: registroId }, header: cabecalho(chave) },
-      body: { valor, modo, totalPaginas },
+      body: { valor, modo, totalPaginas, registradoEm: registradoEm ?? null },
     })
     .catch(() => null);
   return tratar(resposta, obraId);
@@ -153,6 +155,13 @@ async function tratar(resposta: Resposta, obraId: string): Promise<ResultadoBibl
     case 404:
       return { ok: false, mensagem: "Esta obra não está mais disponível.", registro: await registroAtual(obraId) };
     case 409:
+      if (problema.codigo === "registro_desatualizado") {
+        return {
+          ok: false,
+          mensagem: "Esta atualização, feita sem conexão, não foi aplicada: o registro mudou depois em outro lugar.",
+          registro: await registroAtual(obraId),
+        };
+      }
       if (problema.codigo === "registro_existente" || problema.codigo === "transicao_invalida") {
         return {
           ok: false,

@@ -92,3 +92,5 @@ Conta (e-mail, senha, logins vinculados) · Perfil · Privacidade (toggles por s
 
 ### 2.11 Outras telas
 Central de notificações · Painel de moderação (fase 3) · Regras da comunidade · Termos e privacidade · Erro e offline.
+
+*Offline, implementado na 1.14:* `/offline` é a página de reserva do service worker, para quando não há rede e a página pedida ainda não foi guardada no aparelho. Em toda a área logada, um aviso discreto acima da navegação diz quando não há conexão, quantas atualizações de progresso esperam envio e quando foram enviadas, ou recusadas porque o registro mudou depois em outro lugar. Sem rede, salvar o progresso na obra ou na biblioteca mostra um aviso neutro em vez de erro. Ao sair da conta, o aparelho envia a fila e depois apaga as páginas guardadas e a própria fila.

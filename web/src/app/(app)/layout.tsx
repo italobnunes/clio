@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar } from "@/components/avatar";
 import { BotaoBusca, BuscaGlobal } from "@/components/busca-global";
+import { Conexao } from "@/components/casca/conexao";
 import { NavegacaoInferior, NavegacaoLateral } from "@/components/casca/navegacao";
 import { exigirUsuario } from "@/lib/sessao";
 
@@ -47,6 +48,7 @@ export default function LayoutApp({ children }: LayoutProps<"/">) {
       </div>
 
       <NavegacaoInferior />
+      <Conexao />
     </BuscaGlobal>
   );
 }

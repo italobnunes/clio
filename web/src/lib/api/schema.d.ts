@@ -1396,6 +1396,8 @@ export interface components {
             modo: null | components["schemas"]["ModoProgresso"];
             /** Format: int32 */
             totalPaginas: null | number | string;
+            /** Format: date-time */
+            registradoEm?: null | string;
         };
         ProgressoResposta: {
             modo: components["schemas"]["ModoProgresso"];

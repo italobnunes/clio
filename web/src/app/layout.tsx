@@ -28,6 +28,9 @@ export const metadata: Metadata = {
     template: "%s · Clio",
   },
   description: "Seu registro pessoal de livros, filmes e séries.",
+  applicationName: "Clio",
+  appleWebApp: { capable: true, title: "Clio", statusBarStyle: "black-translucent" },
+  icons: { apple: "/icones/apple-180.png" },
 };
 
 export const viewport: Viewport = {

@@ -22,6 +22,7 @@ import {
   TriangleAlert,
   X,
   UserRound,
+  WifiOff,
   createLucideIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -62,6 +63,7 @@ export const Icones = {
   pergaminho: ScrollText, // rolo desenrolado na vertical (Pergaminho do Tempo)
   baixar: Download,
   concluido: Check,
+  semConexao: WifiOff,
   clepsidra: Hourglass, // provisório: o desenho definitivo é uma clepsidra (relógio de água)
   // Acervos (docs/02, mapa de ícones)
   livro: Scroll, // rolo (Rolos de Pergaminho)

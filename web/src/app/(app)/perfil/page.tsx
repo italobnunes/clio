@@ -6,7 +6,7 @@ import { CabecalhoPagina } from "@/components/cabecalho-pagina";
 import { Icones } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { exigirUsuario } from "@/lib/sessao";
-import { sair } from "../../(conta)/acoes";
+import { BotaoSair } from "./botao-sair";
 import { EditorAvatar } from "./editor-avatar";
 import { Clepsidra } from "./clepsidra";
 
@@ -30,12 +30,7 @@ export default function PaginaPerfil() {
             Configurações
           </Link>
         </Button>
-        <form action={sair}>
-          <Button type="submit" variant="ghost" className="w-full sm:w-auto">
-            <Icones.sair aria-hidden />
-            Sair
-          </Button>
-        </form>
+        <BotaoSair />
       </nav>
     </>
   );

@@ -1,6 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Clio.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using static Clio.Api.IntegrationTests.Apoio;
 
 namespace Clio.Api.IntegrationTests;
@@ -225,6 +228,57 @@ public sealed class ProgressoTests(ClioApiFactory factory) : IClassFixture<ClioA
             Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(requisicao, Ct)).StatusCode);
         }
 
+        var atual = await (await client.GetAsync(
+            new Uri($"/v1/obras/{registro.GetProperty("obraId").GetString()}/registro", UriKind.Relative), Ct)).LerJsonAsync();
+        Assert.Single(atual.GetProperty("ritmo").EnumerateArray());
+    }
+
+    // ---------- Fila offline (1.14) ----------
+
+    [Fact]
+    public async Task Progresso_da_fila_offline_nao_desfaz_mudanca_mais_nova()
+    {
+        var client = await factory.ClienteAutenticadoAsync();
+        var registro = await Registrar(client, await Livro(client), "em_curso");
+        var uri = new Uri($"/v1/registros/{registro.GetProperty("id").GetString()}/progresso", UriKind.Relative);
+        var antesDeTudo = DateTimeOffset.UtcNow.AddMinutes(-10);
+
+        // Feita offline há 10 minutos, mas o registro mudou depois (foi criado agora): recusada.
+        var antiga = await client.PostAsJsonAsync(uri, new { valor = 20, registradoEm = antesDeTudo }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, antiga.StatusCode);
+        Assert.Equal("registro_desatualizado", (await antiga.LerJsonAsync(HttpStatusCode.Conflict)).GetProperty("codigo").GetString());
+
+        // Feita depois da última mudança: aplicada.
+        var nova = await (await client.PostAsJsonAsync(uri, new { valor = 40, registradoEm = DateTimeOffset.UtcNow.AddSeconds(5) }, Ct)).LerJsonAsync();
+        Assert.Equal(40, P(nova).GetProperty("valor").GetInt32());
+
+        // Sem registradoEm (online), nada muda no comportamento.
+        Assert.Equal(60, P(await Andar(client, nova, 60)).GetProperty("valor").GetInt32());
+    }
+
+    [Fact]
+    public async Task Chave_reenviada_dias_depois_ainda_nao_duplica()
+    {
+        var client = await factory.ClienteAutenticadoAsync();
+        var registro = await Registrar(client, await Livro(client), "em_curso");
+        var uri = new Uri($"/v1/registros/{registro.GetProperty("id").GetString()}/progresso", UriKind.Relative);
+        var chave = Guid.NewGuid().ToString();
+
+        async Task<HttpStatusCode> Enviar()
+        {
+            using var requisicao = new HttpRequestMessage(HttpMethod.Post, uri) { Content = JsonContent.Create(new { valor = 50 }) };
+            requisicao.Headers.Add("Idempotency-Key", chave);
+            return (await client.SendAsync(requisicao, Ct)).StatusCode;
+        }
+
+        Assert.Equal(HttpStatusCode.OK, await Enviar());
+        await using (var escopo = factory.Services.CreateAsyncScope())
+        {
+            var db = escopo.ServiceProvider.GetRequiredService<ClioDbContext>();
+            await db.Database.ExecuteSqlAsync($"update chaves_idempotencia set criada_em = now() - interval '3 days' where chave = {chave}", Ct);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, await Enviar());
         var atual = await (await client.GetAsync(
             new Uri($"/v1/obras/{registro.GetProperty("obraId").GetString()}/registro", UriKind.Relative), Ct)).LerJsonAsync();
         Assert.Single(atual.GetProperty("ritmo").EnumerateArray());

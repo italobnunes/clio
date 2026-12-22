@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { LimparAoAbrir } from "@/components/limpar-ao-abrir";
 import { BotaoGoogle, FormularioEntrar } from "../formularios";
 import { EsqueletoFormulario, Separador, TituloConta } from "../moldura";
 
@@ -15,6 +16,7 @@ export default function PaginaEntrar({ searchParams }: PageProps<"/entrar">) {
 
   return (
     <>
+      <LimparAoAbrir />
       <TituloConta titulo="Bem-vindo de volta" subtitulo="Entre para continuar seus registros." />
       <Suspense fallback={<EsqueletoFormulario />}>
         <Formulario searchParams={searchParams} />

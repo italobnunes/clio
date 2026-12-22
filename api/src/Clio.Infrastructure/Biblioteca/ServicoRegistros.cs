@@ -77,9 +77,16 @@ public sealed class ServicoRegistros(ClioDbContext db, TimeProvider relogio)
     public Task<ResultadoRegistro> ConsumirDeNovoAsync(Guid registroId, DataAproximada? data, Guid usuarioId, CancellationToken ct) =>
         AlterarAsync(registroId, usuarioId, (r, _, hoje, agora) => r.ConsumirDeNovo(data, hoje, agora), ct);
 
+    /// <summary>
+    /// <paramref name="registradoEm"/>: quando a pessoa fez a atualização, se ela vem da fila offline.
+    /// Se o registro mudou depois disso, ela é recusada em vez de desfazer a mudança mais nova.
+    /// </summary>
     public Task<ResultadoRegistro> AtualizarProgressoAsync(
-        Guid registroId, int valor, ModoProgresso? modo, int? totalPaginas, Guid usuarioId, CancellationToken ct) =>
-        AlterarAsync(registroId, usuarioId, (r, obra, hoje, agora) => r.AtualizarProgresso(obra, valor, modo, totalPaginas, hoje, agora), ct);
+        Guid registroId, int valor, ModoProgresso? modo, int? totalPaginas, DateTimeOffset? registradoEm, Guid usuarioId, CancellationToken ct) =>
+        AlterarAsync(registroId, usuarioId, (r, obra, hoje, agora) =>
+            registradoEm is { } quando && r.AtualizadoEm > quando
+                ? new FalhaRegistro.Desatualizado(r.AtualizadoEm)
+                : r.AtualizarProgresso(obra, valor, modo, totalPaginas, hoje, agora), ct);
 
     public Task<ResultadoRegistro> AvaliarAsync(Guid registroId, decimal? nota, Guid usuarioId, CancellationToken ct) =>
         AlterarAsync(registroId, usuarioId, (r, _, _, agora) => r.Avaliar(nota, agora), ct);

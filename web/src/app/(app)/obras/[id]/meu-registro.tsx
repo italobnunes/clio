@@ -21,7 +21,6 @@ import {
 import type { SituacaoPublicacao, TipoObra } from "@/lib/obras";
 import {
   adicionarABiblioteca,
-  atualizarProgresso,
   avaliar,
   favoritar,
   consumirDeNovo,
@@ -34,6 +33,7 @@ import { GraficoRitmo } from "./grafico-ritmo";
 import { MinhasAnotacoes } from "./minhas-anotacoes";
 import { PainelAbandonar, PainelConcluir, PainelConfirmacao } from "./paineis";
 import { PainelProgresso, type AcoesProgresso } from "./progresso";
+import { atualizarProgressoOuGuardar, chamar } from "../../_biblioteca/sincronizar";
 import { BotaoLucerna, RitualEncerramento, SeloAclamado } from "./ritual";
 
 type Painel =
@@ -78,6 +78,8 @@ export function MeuRegistro({
   }
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState("");
+  // Sem rede, a atualização de progresso fica na fila offline: um aviso, não um erro.
+  const [guardada, setGuardada] = useState(false);
   const [pendente, iniciar] = useTransition();
   const chaves = useRef(new Map<string, string>());
   const tituloRef = useRef<HTMLHeadingElement>(null);
@@ -107,7 +109,7 @@ export function MeuRegistro({
     chaves.current.set(intencao, chave);
     setErro(null);
     iniciar(async () => {
-      const resultado = await acao(chave);
+      const resultado = await chamar(() => acao(chave));
       const semResposta = !resultado.ok && resultado.registro === undefined && !resultado.campos;
       if (!semResposta) chaves.current.delete(intencao); // resposta definitiva: a próxima intenção é outra
       if (resultado.ok) {
@@ -122,6 +124,7 @@ export function MeuRegistro({
           setPainel(null);
         }
         setErro(resultado.mensagem);
+        setGuardada(resultado.guardada === true);
       }
     });
   }
@@ -152,7 +155,7 @@ export function MeuRegistro({
 
   const progredir = (r: Registro, valor: number, modo: ModoProgresso | null, totalPaginas: number | null, aviso: string) =>
     executar(`${r.id}:${r.atualizadoEm}:progresso:${valor}:${modo}:${totalPaginas}`,
-      (chave) => atualizarProgresso(obraId, r.id, valor, modo, totalPaginas, chave), aviso);
+      (chave) => atualizarProgressoOuGuardar({ obraId, registroId: r.id, titulo, valor, modo, totalPaginas }, chave), aviso);
 
   return (
     <>
@@ -165,7 +168,12 @@ export function MeuRegistro({
         {aviso}
       </p>
       {erro && (
-        <p role="alert" className="rounded-md border border-danger/50 px-3 py-2 text-sm text-danger">
+        <p
+          role={guardada ? "status" : "alert"}
+          className={guardada
+            ? "rounded-md border border-border px-3 py-2 text-sm text-text-secondary"
+            : "rounded-md border border-danger/50 px-3 py-2 text-sm text-danger"}
+        >
           {erro}
         </p>
       )}
